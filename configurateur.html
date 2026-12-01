@@ -184,7 +184,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 // ─────────────────────────────────────────────────────────────
 // CATALOGUE DES OPTIONS — prix provisoires, à remplacer par les vrais
 // ─────────────────────────────────────────────────────────────
-const PRIX_DE_BASE = 79000;  // véhicule sans aucune option (décision de Mathis, 01/12/2026)
+const PRIX_DE_BASE = 79000;  // véhicule sans aucune option (décision de le propriétaire, 01/12/2026)
 const STYLE_CUIR_PRET = true;
 const CHOIX_UNIQUES = ['modele', 'moteur', 'carrosserie', 'finition', 'toit_type', 'toit', 'bache', 'calandre', 'jantes_type', 'jantes', 'pneus', 'pare_chocs', 'sieges', 'cuir', 'cuir_cotes', 'fil', 'cuir_style'];
 const actifs = () => CHOIX_UNIQUES.filter(cle => (!CATALOGUE[cle].si || CATALOGUE[cle].si(etat)) && CATALOGUE[cle].choix.some(c => c.id === etat[cle]));
@@ -195,7 +195,7 @@ const CATALOGUE = {
   // Cotes Toyota (toyota-global.com) : FJ40 empattement 2 285 mm / longueur 3 840 mm ; FJ43 2 430 mm / 4 215 mm.
   modele: { titre: 'Modèle', type: 'liste', choix: [
     { id: 'fj40', nom: 'FJ40 · châssis court (empattement 2 285 mm)', prix: 0 },
-    { id: 'fj43', nom: 'FJ43 · châssis moyen (empattement 2 430 mm)', prix: 0 },  // même prix que le FJ40 (décision de Mathis, 01/12/2026)
+    { id: 'fj43', nom: 'FJ43 · châssis moyen (empattement 2 430 mm)', prix: 0 },  // même prix que le FJ40 (décision de le propriétaire, 01/12/2026)
   ]},
   moteur: { titre: 'Moteur', type: 'liste', choix: [
     { id: 'origine', nom: 'Moteur d\'origine 2F 6 cylindres 4,2 L', prix: 0 },
@@ -212,21 +212,21 @@ const CATALOGUE = {
     { id: 'rouge', nom: 'Freeborn Red (309)', hex: '#9b1b1c', prix: 1500 },
     { id: 'rustic', nom: 'Rustic Green (621)', hex: '#566b45', prix: 850 },
     { id: 'kaki', nom: 'Olive (637)', hex: '#6a6538', prix: 850 },
-    { id: 'cadet', nom: 'Cadet Blue (T449)', hex: '#4c6668', prix: 850 },  // teinte du début, préférée par Mathis (04/10/2026)
+    { id: 'cadet', nom: 'Cadet Blue (T449)', hex: '#4c6668', prix: 850 },  // teinte du début, préférée par le propriétaire (04/10/2026)
     { id: 'ciel', nom: 'Sky Blue (854)', hex: '#86b0d0', prix: 850 },
     { id: 'royal', nom: 'Royal Blue (T452)', hex: '#234a8c', prix: 850 },
     { id: 'medium_bleu', nom: 'Medium Blue (857)', hex: '#3b6894', prix: 850 },
     { id: 'heath', nom: 'Heath Gray (113)', hex: '#8f9290', prix: 850 },
-    { id: 'metal_gray', nom: 'Metal Gray', hex: '#6b6d70', prix: 850, metallise: true },  // métallisée, recalée sur les photos de Mathis (04/10/2026) ; code Toyota à confirmer
+    { id: 'metal_gray', nom: 'Metal Gray', hex: '#6b6d70', prix: 850, metallise: true },  // métallisée, recalée sur les photos de le propriétaire (04/10/2026) ; code Toyota à confirmer
     // hors catalogue Toyota
-    { id: 'ardoise', nom: 'Gris Ardoise', hex: '#6c7174', prix: 850 },  // gris uni du FJ40 1967 des photos de Mathis (04/10/2026)
-    { id: 'emeraude', nom: 'Vert Émeraude', hex: '#1f6669', prix: 850 },  // mesuré sur les photos de Mathis (FJ40 Classic 4x4 Import)
+    { id: 'ardoise', nom: 'Gris Ardoise', hex: '#6c7174', prix: 850 },  // gris uni du FJ40 1967 des photos de le propriétaire (04/10/2026)
+    { id: 'emeraude', nom: 'Vert Émeraude', hex: '#1f6669', prix: 850 },  // mesuré sur les photos de le propriétaire (FJ40 Classic 4x4 Import)
     { id: 'brume', nom: 'Vert Brume', hex: '#8cae9b', prix: 850 },
     { id: 'noir', nom: 'Noir Profond', hex: '#101011', prix: 1800 },
   ]},
   finition: { titre: 'Finition de la peinture', type: 'liste', choix: [
     { id: 'brillant', nom: 'Brillante', prix: 0 },
-    { id: 'mat', nom: 'Mate', prix: 0 },  // incluse, comme la brillante (décision de Mathis, 01/12/2026)
+    { id: 'mat', nom: 'Mate', prix: 0 },  // incluse, comme la brillante (décision de le propriétaire, 01/12/2026)
   ]},
   toit_type: { titre: 'Toit', type: 'liste', choix: [
     // « montre » = variante(s) 3D affichée(s) pour ce choix ([] = aucun toit, véhicule ouvert)
@@ -235,7 +235,7 @@ const CATALOGUE = {
     { id: 'bache', nom: 'Soft top', prix: 2000 },
     { id: 'les_deux', nom: 'Hard top + soft top', prix: 4000, montre: ['bache', 'hardtop_sol'] },  // soft top monté, hard top posé à côté
   ]},
-  // Hard top de la couleur de la carrosserie par défaut ; autre couleur en option (décision de Mathis, prix provisoires).
+  // Hard top de la couleur de la carrosserie par défaut ; autre couleur en option (décision de le propriétaire, prix provisoires).
   toit: { titre: 'Couleur du hard top', type: 'couleur', materiau: 'Toit', petit: true, si: e => ['rigide', 'les_deux'].includes(e.toit_type), choix: [
     { id: 'assorti', nom: 'Couleur carrosserie', hex: null, prix: 0 },
     { id: 'blanc', nom: 'Blanc', hex: '#ecebe6', prix: 400 },
@@ -309,7 +309,7 @@ const CATALOGUE = {
     { id: 'direction', nom: 'Direction hydraulique', prix: 2500 },
     { id: 'radio', nom: 'Radio rétro Bluetooth', prix: 1100 },
     { id: 'ceintures', nom: 'Ceintures 3 points', prix: 250 },
-    // ajoutés le 04/10/2026 — prix provisoires, à valider par Mathis
+    // ajoutés le 04/10/2026 — prix provisoires, à valider par le propriétaire
     { id: 'phares_led', nom: 'Phares LED 7 pouces', prix: 650 },
     { id: 'isolation', nom: 'Isolation phonique et thermique', prix: 1800 },
     { id: 'chauffants', nom: 'Sièges chauffants', prix: 850 },
@@ -325,7 +325,7 @@ const CATALOGUE = {
     { id: 'galerie', nom: 'Galerie de toit (avec hard top)', prix: 950, si: e => e.toit_type === 'rigide' },
     { id: 'antibrouillards', nom: 'Phares antibrouillard', prix: 420 },
     { id: 'treuil', nom: 'Treuil WARN VR EVO 10 (10 000 lb)', prix: 1900 },
-    { id: 'snorkel', nom: 'Snorkel Safari', prix: 680 },  // validé par Mathis (01/12/2026)
+    { id: 'snorkel', nom: 'Snorkel Safari', prix: 680 },  // validé par le propriétaire (01/12/2026)
     { id: 'console', nom: 'Console centrale (dessus en cuir)', prix: 650, si: e => e.sieges === 'baquets' },
     { id: 'longue_portee', nom: 'Feux longue portée', prix: 450 },
     { id: 'feux_led', nom: 'Feux LED dans le pare-chocs', prix: 450 },
@@ -1186,7 +1186,7 @@ document.getElementById('partager').onclick = async () => {
 const zoneLangues = document.getElementById('langues');
 const GLOBE = '<svg class="globe" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>';
 const NOMS_LANGUES = { en: 'English', fr: 'Français', es: 'Español' };
-const ORDRE_LANGUES = ['en', 'fr', 'es'];  // affichage : anglais en premier (demande de Mathis, 01/12/2026)
+const ORDRE_LANGUES = ['en', 'fr', 'es'];  // affichage : anglais en premier (demande de le propriétaire, 01/12/2026)
 zoneLangues.insertAdjacentHTML('beforeend', GLOBE);
 for (const l of ORDRE_LANGUES) {
   const b = document.createElement('button'); b.textContent = l.toUpperCase(); b.dataset.l = l; b.title = NOMS_LANGUES[l]; b.lang = l;
