@@ -252,6 +252,9 @@
   footer nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 24px; font-size: 14px; }
   footer nav a { text-decoration: none; color: var(--pierre); }
   footer nav a:hover { color: var(--ivoire); }
+  footer .lien-legal { color: var(--pierre); text-decoration: underline; text-underline-offset: 3px; }
+  footer .lien-legal:hover { color: var(--ivoire); }
+  .accord a { color: var(--or); }
   footer .bas { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; padding-top: 28px; border-top: 1px solid var(--filet); font-size: 12px; color: var(--pierre); }
   footer .bas p { max-width: 70ch; }
 
@@ -602,7 +605,7 @@
     <div class="langues" id="langues-pied" role="group" aria-label="Langue / Language / Idioma"></div>
     <div class="bas">
       <p data-i="pied.mentions"></p>
-      <p><span id="annee"></span> · <span data-marque></span> · <span data-i="pied.demo"></span></p>
+      <p><span id="annee"></span> · <span data-marque></span> · <a class="lien-legal" href="mentions-legales.html#mentions" data-i="pied.legal"></a> · <a class="lien-legal" href="mentions-legales.html#confidentialite" data-i="pied.confidentialite"></a></p>
     </div>
   </div>
 </footer>
@@ -800,9 +803,9 @@ const TEXTES = {
   'f.message': ['Votre message', 'Your message', 'Su mensaje'],
   'f.message.ph': ['Teinte, usage prévu, délai souhaité…', 'Color, intended use, preferred timing…', 'Color, uso previsto, plazo deseado…'],
   'f.accord': [
-    'J’accepte que ces informations soient utilisées pour répondre à ma demande.',
-    'I agree that this information may be used to respond to my request.',
-    'Acepto que esta información se utilice para responder a mi solicitud.'],
+    'J’accepte que ces informations soient utilisées pour répondre à ma demande (<a href="mentions-legales.html#confidentialite" target="_blank">politique de confidentialité</a>).',
+    'I agree that this information may be used to respond to my request (<a href="mentions-legales.html#confidentialite" target="_blank">privacy policy</a>).',
+    'Acepto que esta información se utilice para responder a mi solicitud (<a href="mentions-legales.html#confidentialite" target="_blank">política de privacidad</a>).'],
   'f.envoyer': ['Envoyer la demande', 'Send request', 'Enviar la solicitud'],
   'f.erreur': [
     'Indiquez votre nom, une adresse e-mail valide, et cochez la case d’accord.',
@@ -832,6 +835,8 @@ const TEXTES = {
   'alt.emeraude': ['FJ40 Vert Émeraude avec soft top sable, vu de trois quarts arrière', 'Emerald Green FJ40 with a sand soft top, rear three-quarter view', 'FJ40 Verde Esmeralda con soft top arena, vista trasera de tres cuartos'],
   'alt.cadet': ['FJ40 Cadet Blue avec hard top et jantes noires', 'Cadet Blue FJ40 with hard top and black wheels', 'FJ40 Cadet Blue con hard top y llantas negras'],
   'pied.demo': ['Version de démonstration', 'Demo version', 'Versión de demostración'],
+  'pied.legal': ['Mentions légales', 'Legal notice', 'Aviso legal'],
+  'pied.confidentialite': ['Confidentialité', 'Privacy', 'Privacidad'],
 };
 
 // Galerie « Réalisations » : photos réelles (véhicules de Mathis), puis un visuel 3D d'option
@@ -868,6 +873,7 @@ function appliquerLangue(l, memoriser) {
   if (memoriser) try { localStorage.setItem('langue', l); } catch {}
   document.documentElement.lang = l;
   document.title = `${MARQUE} · ${tx('pied.slogan')}`;
+  for (const a of document.querySelectorAll('a[href^="mentions-legales.html"]')) a.href = 'mentions-legales.html?lang=' + langue + '#' + (a.getAttribute('href').split('#')[1] || 'mentions');
   for (const e of document.querySelectorAll('[data-i]')) e.innerHTML = tx(e.dataset.i);
   for (const e of document.querySelectorAll('[data-i-ph]')) e.placeholder = tx(e.dataset.iPh);
   for (const e of document.querySelectorAll('[data-i-alt]')) e.alt = tx(e.dataset.iAlt);
