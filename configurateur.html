@@ -1170,14 +1170,14 @@ document.getElementById('envoyer').onclick = () => {
   try { localStorage.setItem('devis_lien', location.href.split('?')[0] + '#' + location.hash.slice(1)); } catch {}
   allerAuSite('contact', texte);
 };
-// Capture du véhicule tel que configuré, en vue 3/4 avant, sur fond sombre (JPEG < 45 Ko : pièce jointe e-mail)
+// Capture du véhicule tel que configuré, en vue 3/4 avant, sur fond sombre (JPEG ≈ 35 Ko, affichée dans l'e-mail de devis)
 function photoDevis() {
   if (!vehicule) return null;
   const pos = camera.position.clone(), cib = controles.target.clone();
   try {
     camera.position.set(...VUES.trois_quarts.pos); controles.target.set(...CIBLE_EXT); controles.update();
     rendu.render(scene, camera);
-    const src = rendu.domElement, L = 720, H = Math.round(L * src.height / src.width);
+    const src = rendu.domElement, L = 600, H = Math.round(L * src.height / src.width);
     const c = document.createElement('canvas'); c.width = L; c.height = H;
     const g = c.getContext('2d');
     const fond = g.createRadialGradient(L / 2, H * 0.45, 10, L / 2, H * 0.45, L * 0.7);
