@@ -615,7 +615,10 @@
       <a href="#vitrine" data-i="nav.realisations"></a>
       <a href="#contact" data-i="nav.contact"></a>
     </nav>
-    <div class="langues" id="langues-pied" role="group" aria-label="Langue / Language / Idioma"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:start">
+      <div class="langues" id="langues-pied" role="group" aria-label="Langue / Language / Idioma"></div>
+      <div class="langues" id="devises-pied" role="group" aria-label="Devise / Currency / Moneda"><button type="button" data-d="eur" title="Euros" onclick="choisirDevise('eur')">€ EUR</button><button type="button" data-d="usd" title="US dollars" onclick="choisirDevise('usd')">$ USD</button></div>
+    </div>
     <div class="bas">
       <p data-i="pied.mentions"></p>
       <p><span id="annee"></span> · <span data-marque></span> · <a class="lien-legal" href="mentions-legales.html#mentions" data-i="pied.legal"></a> · <a class="lien-legal" href="mentions-legales.html#confidentialite" data-i="pied.confidentialite"></a></p>
@@ -693,8 +696,9 @@ const TEXTES = {
   // La collection (cotes Toyota : toyota-global.com ; prix de base fixé par le propriétaire, identique FJ40 / FJ43)
   'col.fj40.genre': ['Châssis court', 'Short wheelbase', 'Chasis corto'],
   'col.fj43.genre': ['Châssis moyen', 'Medium wheelbase', 'Chasis medio'],
-  'col.fj40.prix': ['À partir de 79 000 €', 'From €79,000', 'Desde 79.000 €'],
-  'col.fj43.prix': ['À partir de 79 000 €', 'From €79,000', 'Desde 79.000 €'],  // même prix que le FJ40 (le propriétaire, 01/12/2026)
+  // prix de départ affiché dans la devise du visiteur (79 000 € / 86 000 $, même prix FJ40 et FJ43 — le propriétaire, 01/12/2026)
+  'col.fj40.prix': ['À partir de {prix}', 'From {prix}', 'Desde {prix}'],
+  'col.fj43.prix': ['À partir de {prix}', 'From {prix}', 'Desde {prix}'],
   'col.lr.prix': ['Bientôt', 'Coming soon', 'Próximamente'],
   'col.moteur': ['Moteur', 'Engine', 'Motor'],
   'col.moteur.v': ['2F 4,2 L · V8 5,0 L en option', '2F 4.2 L · optional 5.0 L V8', '2F 4,2 L · V8 5,0 L opcional'],
@@ -909,26 +913,41 @@ let langue = (() => {
 })();
 const tx = cle => (TEXTES[cle] ?? [])[LANGUES.indexOf(langue)] ?? TEXTES[cle]?.[0] ?? '';
 
+// DEVISE (€ / $) : même règle que le configurateur, choix partagé avec lui (localStorage « devise »).
+// 79 000 € = 86 000 $ ; les options sont converties dans le configurateur (arrondi à la centaine de dollars au-dessus).
+let devise = (() => {
+  const q = parametres.get('devise');
+  if (q === 'eur' || q === 'usd') return q;
+  try { const s = localStorage.getItem('devise'); if (s === 'eur' || s === 'usd') return s; } catch {}
+  const fuseau = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  if (/^America\//.test(fuseau) || (navigator.languages || [navigator.language]).some(l => /-US$/i.test(l))) return 'usd';
+  return 'eur';
+})();
+const prixDepart = () => (devise === 'usd' ? 86000 : 79000).toLocaleString({ fr: 'fr-FR', en: 'en-US', es: 'es-ES' }[langue],
+  { style: 'currency', currency: devise === 'usd' ? 'USD' : 'EUR', maximumFractionDigits: 0 });
+function choisirDevise(d) { devise = d; try { localStorage.setItem('devise', d); } catch {} appliquerLangue(langue); }
+
 function appliquerLangue(l, memoriser) {
   langue = l;
   if (memoriser) try { localStorage.setItem('langue', l); } catch {}
   document.documentElement.lang = l;
   document.title = `${MARQUE} · ${tx('pied.slogan')}`;
   for (const a of document.querySelectorAll('a[href^="mentions-legales.html"]')) a.href = 'mentions-legales.html?lang=' + langue + '#' + (a.getAttribute('href').split('#')[1] || 'mentions');
-  for (const e of document.querySelectorAll('[data-i]')) e.innerHTML = tx(e.dataset.i);
+  for (const e of document.querySelectorAll('[data-i]')) e.innerHTML = tx(e.dataset.i).replace('{prix}', prixDepart());
   for (const e of document.querySelectorAll('[data-i-ph]')) e.placeholder = tx(e.dataset.iPh);
   for (const e of document.querySelectorAll('[data-i-alt]')) e.alt = tx(e.dataset.iAlt);
   document.getElementById('burger').setAttribute('aria-label', tx('nav.menu'));
-  for (const e of document.querySelectorAll('.vers-configurateur')) e.href = `configurateur.html?lang=${l}` + (e.dataset.preset ? '#' + e.dataset.preset : '');
-  for (const b of document.querySelectorAll('.langues button')) b.setAttribute('aria-pressed', b.dataset.l === l);
+  for (const e of document.querySelectorAll('.vers-configurateur')) e.href = `configurateur.html?lang=${l}&devise=${devise}` + (e.dataset.preset ? '#' + e.dataset.preset : '');
+  for (const b of document.querySelectorAll('.langues button[data-l]')) b.setAttribute('aria-pressed', b.dataset.l === l);
+  for (const b of document.querySelectorAll('.langues button[data-d]')) b.setAttribute('aria-pressed', b.dataset.d === devise);
   construireGalerie();
 }
 
 const GLOBE = '<svg class="globe" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg>';
 const NOMS_LANGUES = { en: 'English', fr: 'Français', es: 'Español' };
 const ORDRE_LANGUES = ['en', 'fr', 'es'];  // affichage : anglais en premier (demande de le propriétaire, 01/12/2026)
-for (const zone of document.querySelectorAll('.langues')) zone.insertAdjacentHTML('beforeend', GLOBE);
-for (const zone of document.querySelectorAll('.langues')) for (const l of ORDRE_LANGUES) {
+for (const zone of document.querySelectorAll('.langues:not(#devises-pied)')) zone.insertAdjacentHTML('beforeend', GLOBE);
+for (const zone of document.querySelectorAll('.langues:not(#devises-pied)')) for (const l of ORDRE_LANGUES) {
   const b = document.createElement('button');
   b.type = 'button'; b.textContent = l.toUpperCase(); b.dataset.l = l; b.title = NOMS_LANGUES[l]; b.lang = l;
   b.onclick = () => appliquerLangue(l, true);
@@ -1058,7 +1077,7 @@ async function envoyerAvecEmailJS(d) {
   const commun = {
     nom: d['Nom'], email: d.email, telephone: d['Téléphone'], pays: d['Pays'], vehicule: d['Véhicule'], message: d['Message'],
     recap_html: config ? recapHTML(config) : '', total: totalDe(config) || '—', lien_configuration: lienDevis || 'https://cruiserheritage.com',
-    langue: langue.toUpperCase(), date: new Date().toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }),
+    langue: `${langue.toUpperCase()} · prix en ${devise === 'usd' ? 'dollars (USD)' : 'euros (EUR)'}`, date: new Date().toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }),
     photo: photoDevis || '', reply_to: d.email,
   };
   await envoyer(EMAILJS.modeleProprietaire, commun);   // la demande doit arriver : une erreur ici fait échouer l'envoi
@@ -1111,7 +1130,7 @@ formulaire.addEventListener('submit', async e => {
     'Véhicule': v.options[v.selectedIndex]?.textContent || v.value,
     'Message': formulaire.message.value.trim() || '—',
     'Configuration': formulaire.configuration.value.trim() || '—',
-    'Langue du site': langue.toUpperCase(),
+    'Langue du site': `${langue.toUpperCase()} · ${devise.toUpperCase()}`,
   };
   try {
     if (EMAILJS.cle) await envoyerAvecEmailJS(donnees);

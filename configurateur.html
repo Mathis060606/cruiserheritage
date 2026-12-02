@@ -130,6 +130,7 @@
     <div class="haut">
       <a id="retour" href="#" hidden data-t>← Accueil</a>
       <div class="langues" id="langues"></div>
+      <div class="langues" id="devises" role="group" aria-label="Devise / Currency / Moneda"></div>
     </div>
     <small data-t>Configurateur</small>
     <h1>Land Cruiser <em id="nom-modele">FJ40</em></h1>
@@ -353,6 +354,20 @@ let langue = (() => {
   return 'en';
 })();
 const LOCALES = { fr: 'fr-FR', en: 'en-US', es: 'es-ES' };
+// DEVISE : euros ou dollars (décision de le propriétaire, 01/12/2026) : prix de base 79 000 € = 86 000 $ ; chaque option est convertie
+// au même rapport et arrondie à la CENTAINE DE DOLLARS AU-DESSUS. Choix : ?devise=usd|eur, sinon dernier choix (partagé avec
+// le site), sinon automatique (fuseau horaire des Amériques ou navigateur réglé en anglais des États-Unis → dollars).
+const PRIX_DE_BASE_USD = 86000, TAUX_USD = PRIX_DE_BASE_USD / PRIX_DE_BASE;
+let devise = (() => {
+  const q = new URLSearchParams(location.search).get('devise') || new URLSearchParams(location.hash.slice(1)).get('devise');
+  if (q === 'eur' || q === 'usd') return q;
+  try { const s = localStorage.getItem('devise'); if (s === 'eur' || s === 'usd') return s; } catch {}
+  const fuseau = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  if (/^America\//.test(fuseau) || (navigator.languages || [navigator.language]).some(l => /-US$/i.test(l))) return 'usd';
+  return 'eur';
+})();
+const conv = n => devise === 'usd' && n ? Math.ceil(n * TAUX_USD / 100) * 100 : n;
+const prixBase = () => devise === 'usd' ? PRIX_DE_BASE_USD : PRIX_DE_BASE;
 // Texte français → [anglais, espagnol]
 const TRAD = {
   // interface
@@ -1011,9 +1026,9 @@ function appliquer(immediat = false) {
   materiaux.Jantes.roughness = j.metal ? 0.1 : (j.id === 'noir' ? 0.6 : 0.35);
   for (const [id, obj] of Object.entries(options)) obj.visible = etat.accessoires.has(id) && permis(trouver('accessoires', id) ?? {});
 
-  let total = PRIX_DE_BASE;
-  for (const cle of actifs()) total += trouver(cle).prix;
-  for (const cle of CASES) for (const id of etat[cle]) { const c = trouver(cle, id); if (c && permis(c)) total += c.prix ?? 0; }
+  let total = prixBase();
+  for (const cle of actifs()) total += conv(trouver(cle).prix);
+  for (const cle of CASES) for (const id of etat[cle]) { const c = trouver(cle, id); if (c && permis(c)) total += conv(c.prix ?? 0); }
   const surDevis = actifs().some(cle => trouver(cle).prix === null) || CASES.some(cle => [...etat[cle]].some(id => trouver(cle, id)?.prix === null));
   document.getElementById('total').innerHTML = euros(total) +
     (surDevis ? '<small style="display:block;font:500 12px Manrope,sans-serif;color:var(--doux);text-align:right">' + t('+ options sur devis') + '</small>' : '');
@@ -1022,10 +1037,11 @@ function appliquer(immediat = false) {
   const p = new URLSearchParams();
   for (const cle of CHOIX_UNIQUES) p.set(cle, etat[cle]);
   for (const cle of CASES) p.set(cle, [...etat[cle]].join(','));
+  p.set('devise', devise);
   history.replaceState(null, '', '#' + p.toString());
 }
-const euros = n => n.toLocaleString(LOCALES[langue], { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-const prixTxt = n => n == null ? t('Sur devis') : n ? '+ ' + euros(n) : t('Inclus');
+const euros = n => n.toLocaleString(LOCALES[langue], { style: 'currency', currency: devise === 'usd' ? 'USD' : 'EUR', maximumFractionDigits: 0 });   // montant déjà dans la devise affichée
+const prixTxt = n => n == null ? t('Sur devis') : n ? '+ ' + euros(conv(n)) : t('Inclus');
 
 // ─────────────────────────────────────────────────────────────
 // INTERFACE
@@ -1146,7 +1162,7 @@ zoneVues.append(bRot, bPlein);
 // Devis et partage
 const toast = t => { const e = document.getElementById('toast'); e.textContent = t; e.classList.add('visible'); setTimeout(() => e.classList.remove('visible'), 2200); };
 function lignes() {
-  const l = [[t('Prix de base'), euros(PRIX_DE_BASE)]];
+  const l = [[t('Prix de base'), euros(prixBase())]];
   for (const cle of actifs()) {
     const c = trouver(cle); l.push([t(CATALOGUE[cle].titre) + (langue === 'fr' ? ' : ' : ': ') + t(c.nom), prixTxt(c.prix)]);
   }
@@ -1215,6 +1231,13 @@ for (const l of ORDRE_LANGUES) {
   b.onclick = () => { langue = l; try { localStorage.setItem('langue', l); } catch {} appliquerLangue(); };
   zoneLangues.appendChild(b);
 }
+// Sélecteur de devise € / $
+const zoneDevises = document.getElementById('devises');
+for (const [d, sym, nom] of [['eur', '€', 'Euros'], ['usd', '$', 'US dollars']]) {
+  const b = document.createElement('button'); b.textContent = sym; b.dataset.d = d; b.title = nom;
+  b.onclick = () => { devise = d; try { localStorage.setItem('devise', d); } catch {} appliquerLangue(); };
+  zoneDevises.appendChild(b);
+}
 if (LIEN_SITE) document.getElementById('retour').hidden = false;
 function appliquerLangue() {
   document.documentElement.lang = langue;
@@ -1227,6 +1250,7 @@ function appliquerLangue() {
   partager.title = t(partager.dataset.titre);
   if (LIEN_SITE) document.getElementById('retour').href = `${LIEN_SITE}?lang=${langue}#configurateur`;
   [...zoneLangues.children].forEach(b => b.classList.toggle('actif', b.dataset.l === langue));
+  [...zoneDevises.children].forEach(b => b.classList.toggle('actif', b.dataset.d === devise));
   document.getElementById('source').textContent = t(sourceTexte);
   construirePanneau(); appliquer();
 }
