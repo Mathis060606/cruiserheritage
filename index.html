@@ -240,6 +240,8 @@
   textarea { resize: vertical; min-height: 120px; }
   input:focus, select:focus, textarea:focus { outline: none; border-color: var(--or); }
   input::placeholder, textarea::placeholder { color: rgba(154, 150, 142, .6); }
+  .champ.invalide input { border-bottom-color: #d9826b; }
+  .champ.invalide label { color: #e3a18f; }
   .configuration { grid-column: 1 / -1; border: 1px solid var(--filet); background: var(--ardoise); border-radius: 3px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
   .configuration .haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .configuration button { background: none; border: 0; color: var(--pierre); font-size: 13px; text-decoration: underline; cursor: pointer; }
@@ -572,9 +574,10 @@
           <pre id="config-apercu"></pre>
           <textarea id="config-texte" name="configuration" hidden></textarea>
         </div>
-        <div class="champ"><label for="nom" data-i="f.nom"></label><input id="nom" name="nom" autocomplete="name" required></div>
+        <div class="champ"><label for="prenom" data-i="f.prenom"></label><input id="prenom" name="prenom" autocomplete="given-name" required></div>
+        <div class="champ"><label for="nom" data-i="f.nom"></label><input id="nom" name="nom" autocomplete="family-name" required></div>
         <div class="champ"><label for="email" data-i="f.email"></label><input id="email" name="email" type="email" autocomplete="email" required></div>
-        <div class="champ"><label for="tel" data-i="f.tel"></label><input id="tel" name="telephone" type="tel" autocomplete="tel"></div>
+        <div class="champ"><label for="tel" data-i="f.tel"></label><input id="tel" name="telephone" type="tel" autocomplete="tel" required></div>
         <div class="champ"><label for="pays" data-i="f.pays"></label><input id="pays" name="pays" autocomplete="country-name"></div>
         <div class="champ entier">
           <label for="vehicule" data-i="f.vehicule"></label>
@@ -830,9 +833,10 @@ const TEXTES = {
     'Los precios del configurador son orientativos; solo nuestro presupuesto escrito es vinculante.\n\nHasta muy pronto,\nEl equipo de Cruiser Heritage'],
   'f.echec': ['L’envoi n’a pas abouti. Réessayez dans un instant ou écrivez-nous directement :', 'Your request could not be sent. Please try again shortly or write to us directly:', 'No se pudo enviar. Inténtelo de nuevo en un momento o escríbanos directamente:'],
   'f.retirer': ['Retirer', 'Remove', 'Quitar'],
-  'f.nom': ['Nom et prénom', 'Full name', 'Nombre y apellidos'],
-  'f.email': ['E-mail', 'Email', 'Correo electrónico'],
-  'f.tel': ['Téléphone (facultatif)', 'Phone (optional)', 'Teléfono (opcional)'],
+  'f.prenom': ['Prénom *', 'First name *', 'Nombre *'],
+  'f.nom': ['Nom *', 'Last name *', 'Apellidos *'],
+  'f.email': ['E-mail *', 'Email *', 'Correo electrónico *'],
+  'f.tel': ['Téléphone *', 'Phone *', 'Teléfono *'],
   'f.pays': ['Pays', 'Country', 'País'],
   'f.vehicule': ['Véhicule', 'Vehicle', 'Vehículo'],
   'f.v.lr': ['Land Rover (bientôt)', 'Land Rover (coming soon)', 'Land Rover (próximamente)'],
@@ -845,9 +849,9 @@ const TEXTES = {
     'Acepto que esta información se utilice para responder a mi solicitud (<a href="mentions-legales.html#confidentialite" target="_blank">política de privacidad</a>).'],
   'f.envoyer': ['Envoyer la demande', 'Send request', 'Enviar la solicitud'],
   'f.erreur': [
-    'Indiquez votre nom, une adresse e-mail valide, et cochez la case d’accord.',
-    'Please enter your name and a valid email address, and tick the consent box.',
-    'Indique su nombre y un correo electrónico válido, y marque la casilla de consentimiento.'],
+    'Merci de remplir les champs obligatoires (*) : prénom, nom, e-mail valide et téléphone, puis de cocher la case d’accord.',
+    'Please fill in the required fields (*): first name, last name, a valid email and phone number, then tick the consent box.',
+    'Rellene los campos obligatorios (*): nombre, apellidos, correo válido y teléfono, y marque la casilla de consentimiento.'],
   'f.merci': [
     'Merci. Votre demande est prête, mais rien n’a été envoyé : sur cette version de démonstration, l’envoi n’est pas encore branché.',
     'Thank you. Your request is ready, but nothing has been sent: sending is not connected yet on this demo version.',
@@ -1062,7 +1066,7 @@ async function envoyerAvecEmailJS(d) {
   try {
     await envoyer(EMAILJS.modeleClient, { ...commun, photo: '', to_email: d.email,
       image_vehicule: `https://cruiserheritage.com/emails/vehicule-${/FJ43/.test(d['Véhicule'] + config) ? 'fj43' : 'fj40'}.jpg`, date: new Date().toLocaleDateString({ fr: 'fr-FR', en: 'en-US', es: 'es-ES' }[langue], { dateStyle: 'long' }),
-      t_sujet: t('sujet'), t_titre: t('titre'), t_intro: t('intro').replace('{nom}', d['Nom']), t_recap: t('recap'), t_vehicule: t('vehicule'),
+      t_sujet: t('sujet'), t_titre: t('titre'), t_intro: t('intro').replace('{nom}', d['Prénom']), t_recap: t('recap'), t_vehicule: t('vehicule'),
       t_total: t('total'), t_suite_titre: t('suite.titre'), t_suite1: t('suite1'), t_suite2: t('suite2'), t_suite3: t('suite3'),
       t_bouton: t('bouton'), t_mention: t('mention'), t_signature: t('signature'), t_pied: t('pied') });
   } catch (err) { console.warn('Confirmation client non envoyée :', err); }
@@ -1072,7 +1076,13 @@ const ENVOI_ACTIF = !CONFIGURATEUR_SUPERPOSE;
 if (ENVOI_ACTIF) document.querySelector('.note-demo')?.remove();
 formulaire.addEventListener('submit', async e => {
   e.preventDefault();
-  const ok = formulaire.nom.value.trim() && formulaire.email.checkValidity() && formulaire.email.value && formulaire.accord.checked;
+  // champs obligatoires pour pouvoir rappeler le client : prénom, nom, e-mail, téléphone (au moins 6 chiffres)
+  const chiffres = formulaire.telephone.value.replace(/\D/g, '').length;
+  const ok = formulaire.prenom.value.trim() && formulaire.nom.value.trim() && formulaire.email.checkValidity() && formulaire.email.value
+    && chiffres >= 6 && formulaire.accord.checked;
+  for (const [champ, valide] of [[formulaire.prenom, formulaire.prenom.value.trim()], [formulaire.nom, formulaire.nom.value.trim()],
+    [formulaire.email, formulaire.email.value && formulaire.email.checkValidity()], [formulaire.telephone, chiffres >= 6]])
+    champ.closest('.champ')?.classList.toggle('invalide', !valide);
   document.getElementById('erreur').hidden = !!ok;
   document.getElementById('echec').hidden = true;
   if (!ok) return;
@@ -1083,19 +1093,20 @@ formulaire.addEventListener('submit', async e => {
   bouton.disabled = true; bouton.textContent = tx('f.envoi');
   const v = formulaire.vehicule;
   const donnees = {
-    _subject: `Demande de devis — ${MARQUE} — ${formulaire.nom.value.trim()}`,
+    _subject: `Demande de devis — ${MARQUE} — ${formulaire.prenom.value.trim()} ${formulaire.nom.value.trim()}`,
     _template: 'table',
     _replyto: formulaire.email.value.trim(),
     // e-mail de confirmation envoyé automatiquement au client, dans sa langue (récapitulatif inclus)
-    _autoresponse: [tx('mail.client.intro').replace('{nom}', formulaire.nom.value.trim()),
+    _autoresponse: [tx('mail.client.intro').replace('{nom}', formulaire.prenom.value.trim()),
                     '', tx('mail.client.recap'),
                     `• ${tx('f.vehicule')} : ${v.options[v.selectedIndex]?.textContent || v.value}`,
                     formulaire.configuration.value.trim() ? formulaire.configuration.value.trim() : '',
                     formulaire.message.value.trim() ? `• ${tx('f.message')} : ${formulaire.message.value.trim()}` : '',
                     '', tx('mail.client.fin'), '', 'Cruiser Heritage', 'https://cruiserheritage.com'].filter((l, i, t) => l !== '' || t[i - 1] !== '').join('\n'),
-    'Nom': formulaire.nom.value.trim(),
+    'Nom': `${formulaire.prenom.value.trim()} ${formulaire.nom.value.trim().toUpperCase()}`,
+    'Prénom': formulaire.prenom.value.trim(),
     email: formulaire.email.value.trim(),
-    'Téléphone': formulaire.telephone.value.trim() || '—',
+    'Téléphone': formulaire.telephone.value.trim(),
     'Pays': formulaire.pays.value.trim() || '—',
     'Véhicule': v.options[v.selectedIndex]?.textContent || v.value,
     'Message': formulaire.message.value.trim() || '—',
