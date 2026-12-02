@@ -1,0 +1,45 @@
+<!-- Modèle EmailJS « devis_proprietaire » — reçu par Cruiser Heritage à chaque demande de devis.
+     Sujet : Nouvelle demande de devis — {{nom}} — {{vehicule}} — {{total}}
+     Destinataire : contact@cruiserheritage.com · Répondre à : {{reply_to}}
+     Pièce jointe (Variable Attachment) : paramètre « photo », nom « configuration.jpg » -->
+<div style="margin:0;padding:0;background:#0b0b0c">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0b0c;font-family:Helvetica,Arial,sans-serif">
+<tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#141415;border:1px solid #26262a">
+  <tr><td align="center" style="padding:28px 24px 8px"><img src="https://cruiserheritage.com/logos/site/logo-email.png" width="150" alt="Cruiser Heritage" style="display:block;border:0"></td></tr>
+  <tr><td align="center" style="padding:6px 24px 0;color:#c8a46a;font-size:12px;letter-spacing:3px;text-transform:uppercase">Nouvelle demande de devis</td></tr>
+  <tr><td align="center" style="padding:6px 24px 22px;color:#f2efe9;font-family:Georgia,serif;font-size:28px">{{nom}}</td></tr>
+
+  <tr><td style="padding:0 24px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0b0c;border:1px solid #c8a46a">
+      <tr><td style="padding:16px 18px;color:#9a968e;font-size:12px;letter-spacing:2px;text-transform:uppercase">Total configuré</td>
+          <td style="padding:16px 18px;color:#c8a46a;font-family:Georgia,serif;font-size:26px;text-align:right">{{total}}</td></tr>
+    </table>
+  </td></tr>
+
+  <tr><td style="padding:22px 24px 6px;color:#c8a46a;font-size:12px;letter-spacing:2px;text-transform:uppercase">À rappeler</td></tr>
+  <tr><td style="padding:0 24px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;color:#f2efe9">
+      <tr><td style="padding:6px 0;color:#9a968e;width:120px">Téléphone</td><td style="padding:6px 0"><a href="tel:{{telephone}}" style="color:#f2efe9">{{telephone}}</a></td></tr>
+      <tr><td style="padding:6px 0;color:#9a968e">E-mail</td><td style="padding:6px 0"><a href="mailto:{{email}}" style="color:#f2efe9">{{email}}</a></td></tr>
+      <tr><td style="padding:6px 0;color:#9a968e">Pays</td><td style="padding:6px 0">{{pays}}</td></tr>
+      <tr><td style="padding:6px 0;color:#9a968e">Langue</td><td style="padding:6px 0">{{langue}}</td></tr>
+      <tr><td style="padding:6px 0;color:#9a968e">Véhicule</td><td style="padding:6px 0">{{vehicule}}</td></tr>
+      <tr><td style="padding:6px 0;color:#9a968e">Reçue le</td><td style="padding:6px 0">{{date}}</td></tr>
+    </table>
+  </td></tr>
+
+  <tr><td style="padding:22px 24px 6px;color:#c8a46a;font-size:12px;letter-spacing:2px;text-transform:uppercase">Message du client</td></tr>
+  <tr><td style="padding:0 24px;color:#d9d4ca;font-size:15px;line-height:1.6">{{message}}</td></tr>
+
+  <tr><td style="padding:22px 24px 6px;color:#c8a46a;font-size:12px;letter-spacing:2px;text-transform:uppercase">Configuration complète</td></tr>
+  <tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{{{recap_html}}}</table></td></tr>
+  <tr><td style="padding:14px 24px 0;color:#9a968e;font-size:13px">📎 Photo du véhicule configuré en pièce jointe (configuration.jpg).</td></tr>
+
+  <tr><td align="center" style="padding:24px 24px 30px">
+    <a href="{{lien_configuration}}" style="display:inline-block;background:#f2efe9;color:#0b0b0c;text-decoration:none;font-size:14px;font-weight:bold;padding:13px 24px;border-radius:999px">Ouvrir sa configuration en 3D</a>
+  </td></tr>
+</table>
+<p style="color:#5f5c57;font-size:12px;margin:16px 0 0">Demande envoyée depuis cruiserheritage.com</p>
+</td></tr></table>
+</div>

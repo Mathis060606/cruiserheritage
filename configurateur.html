@@ -1165,8 +1165,31 @@ document.getElementById('envoyer').onclick = () => {
   // Intégré au site : on ouvre le formulaire de contact du site, prérempli avec la configuration
   const texte = lignes().map(([a, b]) => `${a} — ${b}`).join('\n');
   try { localStorage.setItem('devis_configuration', texte); } catch {}
+  // Photo du véhicule configuré (vue 3/4 avant) + lien pour rouvrir exactement cette configuration : jointes au devis
+  try { const photo = photoDevis(); if (photo) localStorage.setItem('devis_photo', photo); else localStorage.removeItem('devis_photo'); } catch {}
+  try { localStorage.setItem('devis_lien', location.href.split('?')[0] + '#' + location.hash.slice(1)); } catch {}
   allerAuSite('contact', texte);
 };
+// Capture du véhicule tel que configuré, en vue 3/4 avant, sur fond sombre (JPEG < 45 Ko : pièce jointe e-mail)
+function photoDevis() {
+  if (!vehicule) return null;
+  const pos = camera.position.clone(), cib = controles.target.clone();
+  try {
+    camera.position.set(...VUES.trois_quarts.pos); controles.target.set(...CIBLE_EXT); controles.update();
+    rendu.render(scene, camera);
+    const src = rendu.domElement, L = 720, H = Math.round(L * src.height / src.width);
+    const c = document.createElement('canvas'); c.width = L; c.height = H;
+    const g = c.getContext('2d');
+    const fond = g.createRadialGradient(L / 2, H * 0.45, 10, L / 2, H * 0.45, L * 0.7);
+    fond.addColorStop(0, '#2a2a2e'); fond.addColorStop(0.55, '#121214'); fond.addColorStop(1, '#08080a');
+    g.fillStyle = fond; g.fillRect(0, 0, L, H);
+    g.drawImage(src, 0, 0, L, H);
+    let q = 0.82, url;
+    do { url = c.toDataURL('image/jpeg', q); q -= 0.08; } while (url.length * 0.75 > 45000 && q > 0.3);
+    return url;
+  } catch { return null; }
+  finally { camera.position.copy(pos); controles.target.copy(cib); controles.update(); }
+}
 // Retour vers le site. Si le site a ouvert le configurateur par-dessus sa propre page
 // (version en ligne), c'est lui qui reprend la main ; sinon on change de page.
 function allerAuSite(ancre, devis) {

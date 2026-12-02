@@ -1,0 +1,42 @@
+<!-- Modèle EmailJS « devis_client » — confirmation reçue par le client, dans sa langue (textes envoyés par le site : t_*).
+     Sujet : {{t_sujet}}
+     Destinataire : {{to_email}} · De : Cruiser Heritage <contact@cruiserheritage.com> · Répondre à : contact@cruiserheritage.com
+     Pièce jointe (Variable Attachment) : paramètre « photo », nom « configuration.jpg » -->
+<div style="margin:0;padding:0;background:#0b0b0c">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0b0c;font-family:Helvetica,Arial,sans-serif">
+<tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#141415;border:1px solid #26262a">
+  <tr><td align="center" style="padding:34px 24px 10px"><img src="https://cruiserheritage.com/logos/site/logo-email.png" width="170" alt="Cruiser Heritage" style="display:block;border:0"></td></tr>
+  <tr><td align="center" style="padding:14px 28px 6px;color:#f2efe9;font-family:Georgia,serif;font-size:30px;line-height:1.2">{{t_titre}}</td></tr>
+  <tr><td align="center" style="padding:6px 36px 26px;color:#bdb8ae;font-size:15px;line-height:1.7">{{t_intro}}</td></tr>
+
+  <tr><td style="padding:0 24px"><div style="height:1px;background:#c8a46a;opacity:.6"></div></td></tr>
+  <tr><td style="padding:22px 24px 6px;color:#c8a46a;font-size:12px;letter-spacing:2px;text-transform:uppercase">{{t_recap}}</td></tr>
+  <tr><td style="padding:0 24px 4px;color:#f2efe9;font-family:Georgia,serif;font-size:22px">{{vehicule}}</td></tr>
+  <tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">{{{recap_html}}}</table></td></tr>
+  <tr><td style="padding:14px 24px 0">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0b0c;border:1px solid #c8a46a">
+      <tr><td style="padding:14px 18px;color:#9a968e;font-size:12px;letter-spacing:2px;text-transform:uppercase">{{t_total}}</td>
+          <td style="padding:14px 18px;color:#c8a46a;font-family:Georgia,serif;font-size:24px;text-align:right">{{total}}</td></tr>
+    </table>
+  </td></tr>
+  <tr><td style="padding:8px 24px 0;color:#7d7a73;font-size:12px">{{t_mention}}</td></tr>
+
+  <tr><td style="padding:26px 24px 8px;color:#c8a46a;font-size:12px;letter-spacing:2px;text-transform:uppercase">{{t_suite_titre}}</td></tr>
+  <tr><td style="padding:0 24px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="color:#d9d4ca;font-size:15px;line-height:1.6">
+      <tr><td valign="top" style="padding:6px 12px 6px 0;color:#c8a46a;font-family:Georgia,serif;font-size:18px;width:24px">1</td><td style="padding:6px 0">{{t_suite1}}</td></tr>
+      <tr><td valign="top" style="padding:6px 12px 6px 0;color:#c8a46a;font-family:Georgia,serif;font-size:18px">2</td><td style="padding:6px 0">{{t_suite2}}</td></tr>
+      <tr><td valign="top" style="padding:6px 12px 6px 0;color:#c8a46a;font-family:Georgia,serif;font-size:18px">3</td><td style="padding:6px 0">{{t_suite3}}</td></tr>
+    </table>
+  </td></tr>
+
+  <tr><td align="center" style="padding:28px 24px 8px">
+    <a href="{{lien_configuration}}" style="display:inline-block;background:#f2efe9;color:#0b0b0c;text-decoration:none;font-size:14px;font-weight:bold;padding:13px 26px;border-radius:999px">{{t_bouton}}</a>
+  </td></tr>
+  <tr><td align="center" style="padding:22px 24px 34px;color:#d9d4ca;font-family:Georgia,serif;font-size:17px;line-height:1.5">{{{t_signature}}}<br>
+    <a href="https://cruiserheritage.com" style="color:#c8a46a;font-family:Helvetica,Arial,sans-serif;font-size:13px;text-decoration:none">cruiserheritage.com</a></td></tr>
+</table>
+<p style="color:#5f5c57;font-size:12px;margin:16px 0 0">{{t_pied}}</p>
+</td></tr></table>
+</div>

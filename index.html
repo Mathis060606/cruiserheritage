@@ -243,6 +243,7 @@
   .configuration { grid-column: 1 / -1; border: 1px solid var(--filet); background: var(--ardoise); border-radius: 3px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
   .configuration .haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .configuration button { background: none; border: 0; color: var(--pierre); font-size: 13px; text-decoration: underline; cursor: pointer; }
+  .configuration img { width: 100%; max-width: 520px; border-radius: 3px; display: block; }
   .configuration pre { margin: 0; font: 400 13px/1.7 var(--fiche); white-space: pre-wrap; color: rgba(242, 239, 233, .85); max-height: 240px; overflow: auto; }
   .accord { grid-column: 1 / -1; display: flex; gap: 12px; align-items: flex-start; font: 400 14px/1.55 var(--texte); letter-spacing: 0; text-transform: none; color: var(--pierre); cursor: pointer; }
   .accord input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; accent-color: var(--or); padding: 0; }
@@ -567,6 +568,7 @@
       <form id="formulaire" novalidate>
         <div class="configuration" id="configuration" hidden>
           <div class="haut"><label for="config-texte" data-i="f.config"></label><button type="button" id="config-retirer" data-i="f.retirer"></button></div>
+          <img id="config-photo" alt="" hidden>
           <pre id="config-apercu"></pre>
           <textarea id="config-texte" name="configuration" hidden></textarea>
         </div>
@@ -799,6 +801,24 @@ const TEXTES = {
     'Versión de demostración: el envío de solicitudes aún no está conectado.'],
   'f.config': ['Votre configuration', 'Your configuration', 'Su configuración'],
   'f.envoi': ['Envoi en cours…', 'Sending…', 'Enviando…'],
+  // E-mail de confirmation au client (modèle EmailJS « devis_client »)
+  'mc.sujet': ['Votre demande de devis — Cruiser Heritage', 'Your quote request — Cruiser Heritage', 'Su solicitud de presupuesto — Cruiser Heritage'],
+  'mc.titre': ['Merci pour votre demande', 'Thank you for your request', 'Gracias por su solicitud'],
+  'mc.intro': [
+    'Bonjour {nom}, nous avons bien reçu votre demande de devis. Un membre de notre atelier vous contacte personnellement très bientôt pour échanger sur votre projet.',
+    'Hello {nom}, we have received your quote request. A member of our workshop will contact you personally very soon to discuss your project.',
+    'Hola {nom}: hemos recibido su solicitud de presupuesto. Un miembro de nuestro taller se pondrá en contacto con usted muy pronto para hablar de su proyecto.'],
+  'mc.recap': ['Votre configuration', 'Your configuration', 'Su configuración'],
+  'mc.vehicule': ['Véhicule', 'Vehicle', 'Vehículo'],
+  'mc.total': ['Total indicatif', 'Indicative total', 'Total orientativo'],
+  'mc.suite.titre': ['La suite', 'What happens next', 'Próximos pasos'],
+  'mc.suite1': ['Nous étudions votre configuration et préparons les questions utiles.', 'We review your configuration and prepare the right questions.', 'Estudiamos su configuración y preparamos las preguntas necesarias.'],
+  'mc.suite2': ['Nous vous appelons ou vous écrivons pour affiner chaque détail.', 'We call or write to you to refine every detail.', 'Le llamamos o le escribimos para afinar cada detalle.'],
+  'mc.suite3': ['Vous recevez votre devis écrit, ferme et détaillé.', 'You receive your detailed, written quote.', 'Recibe su presupuesto escrito y detallado.'],
+  'mc.bouton': ['Revoir ma configuration', 'View my configuration', 'Ver mi configuración'],
+  'mc.mention': ['Prix indicatifs : seul notre devis écrit fait foi.', 'Indicative prices: only our written quote is binding.', 'Precios orientativos: solo nuestro presupuesto escrito es vinculante.'],
+  'mc.signature': ['À très bientôt,<br>L’équipe Cruiser Heritage', 'Speak soon,<br>The Cruiser Heritage team', 'Hasta muy pronto,<br>El equipo de Cruiser Heritage'],
+  'mc.pied': ['Vous recevez cet e-mail suite à votre demande sur cruiserheritage.com.', 'You are receiving this email following your request on cruiserheritage.com.', 'Recibe este correo tras su solicitud en cruiserheritage.com.'],
   'mail.client.intro': [
     'Bonjour {nom},\n\nMerci pour votre demande de devis. Nous l’avons bien reçue et nous revenons vers vous très vite pour en parler.',
     'Hello {nom},\n\nThank you for your quote request. We have received it and will get back to you very soon to discuss it.',
@@ -982,19 +1002,24 @@ for (const a of document.querySelectorAll('[data-vehicule]'))
   a.addEventListener('click', () => { document.getElementById('vehicule').value = a.dataset.vehicule; });
 
 // Configuration envoyée par le configurateur (« Envoyer la demande »)
-let configuration = parametres.get('devis');
+let configuration = parametres.get('devis'), photoDevis = null, lienDevis = '';
 try {
   configuration ??= localStorage.getItem('devis_configuration');
   localStorage.removeItem('devis_configuration');
+  if (configuration) { photoDevis = localStorage.getItem('devis_photo'); lienDevis = localStorage.getItem('devis_lien') || ''; }
+  localStorage.removeItem('devis_photo'); localStorage.removeItem('devis_lien');
 } catch {}
 function montrerConfiguration(texte) {
+  if (!texte) { photoDevis = null; lienDevis = ''; }
+  const img = document.getElementById('config-photo');
+  img.hidden = !photoDevis; if (photoDevis) img.src = photoDevis;
   document.getElementById('configuration').hidden = !texte;
   document.getElementById('config-apercu').textContent = texte ?? '';
   document.getElementById('config-texte').value = texte ?? '';
 }
 if (configuration) {
   montrerConfiguration(configuration);
-  document.getElementById('vehicule').value = 'fj40';
+  document.getElementById('vehicule').value = /FJ43/.test(configuration) ? 'fj43' : 'fj40';
   requestAnimationFrame(() => document.getElementById('contact').scrollIntoView());
   // adresse raccourcie : la configuration n'a plus besoin d'y figurer
   try { history.replaceState(null, '', location.pathname + '?lang=' + langue + '#contact'); } catch {}
@@ -1005,6 +1030,42 @@ document.getElementById('config-retirer').onclick = () => montrerConfiguration(n
 // au tout premier envoi, FormSubmit écrit à cette adresse pour faire confirmer l'activation, une seule fois).
 // La version de démonstration privée (Artifact) ne peut pas joindre d'autre site : l'envoi y reste désactivé.
 const ADRESSE_DEVIS = 'contact@cruiserheritage.com';
+// E-mails aux couleurs de la marque (EmailJS) : un pour le propriétaire (fiche complète + photo du véhicule configuré),
+// un pour le client (confirmation dans sa langue). Modèles : site/emails/*.html, à coller dans le tableau de bord EmailJS.
+// Tant que `cle` est vide, l'envoi passe par FormSubmit (simple, sans mise en page).
+const EMAILJS = { cle: '', service: '', modeleProprietaire: 'devis_proprietaire', modeleClient: 'devis_client' };
+const echapper = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// Récapitulatif du configurateur (« Libellé — prix » par ligne) → tableau HTML pour l'e-mail
+function recapHTML(texte) {
+  const lignes = (texte || '').split('\n').filter(Boolean).filter(l => !/^Total/i.test(l));
+  return lignes.map(l => {
+    const [libelle, prix = ''] = l.split(' — ');
+    return `<tr><td style="padding:9px 0;border-bottom:1px solid #26262a;color:#d9d4ca;font-size:14px">${echapper(libelle)}</td>` +
+           `<td style="padding:9px 0;border-bottom:1px solid #26262a;color:#c8a46a;font-size:14px;text-align:right;white-space:nowrap">${echapper(prix)}</td></tr>`;
+  }).join('');
+}
+const totalDe = texte => ((texte || '').split('\n').find(l => /^Total/i.test(l)) || '').split(' — ')[1] || '';
+async function envoyerAvecEmailJS(d) {
+  const envoyer = (modele, params) => fetch('https://api.emailjs.com/api/v1.0/email/send', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ service_id: EMAILJS.service, template_id: modele, user_id: EMAILJS.cle, template_params: params }),
+  }).then(async r => { if (!r.ok) throw new Error(await r.text()); });
+  const config = d['Configuration'] !== '—' ? d['Configuration'] : '';
+  const commun = {
+    nom: d['Nom'], email: d.email, telephone: d['Téléphone'], pays: d['Pays'], vehicule: d['Véhicule'], message: d['Message'],
+    recap_html: config ? recapHTML(config) : '', total: totalDe(config) || '—', lien_configuration: lienDevis || 'https://cruiserheritage.com',
+    langue: langue.toUpperCase(), date: new Date().toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }),
+    photo: photoDevis || '', reply_to: d.email,
+  };
+  await envoyer(EMAILJS.modeleProprietaire, commun);   // la demande doit arriver : une erreur ici fait échouer l'envoi
+  const t = cle => tx('mc.' + cle);
+  try {
+    await envoyer(EMAILJS.modeleClient, { ...commun, to_email: d.email, date: new Date().toLocaleDateString({ fr: 'fr-FR', en: 'en-US', es: 'es-ES' }[langue], { dateStyle: 'long' }),
+      t_sujet: t('sujet'), t_titre: t('titre'), t_intro: t('intro').replace('{nom}', d['Nom']), t_recap: t('recap'), t_vehicule: t('vehicule'),
+      t_total: t('total'), t_suite_titre: t('suite.titre'), t_suite1: t('suite1'), t_suite2: t('suite2'), t_suite3: t('suite3'),
+      t_bouton: t('bouton'), t_mention: t('mention'), t_signature: t('signature'), t_pied: t('pied') });
+  } catch (err) { console.warn('Confirmation client non envoyée :', err); }
+}
 const ENVOI_DEVIS = 'https://formsubmit.co/ajax/' + ADRESSE_DEVIS;
 const ENVOI_ACTIF = !CONFIGURATEUR_SUPERPOSE;
 if (ENVOI_ACTIF) document.querySelector('.note-demo')?.remove();
@@ -1041,9 +1102,12 @@ formulaire.addEventListener('submit', async e => {
     'Langue du site': langue.toUpperCase(),
   };
   try {
-    const r = await fetch(ENVOI_DEVIS, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(donnees) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || String(j.success) !== 'true') throw new Error(j.message || r.status);
+    if (EMAILJS.cle) await envoyerAvecEmailJS(donnees);
+    else {
+      const r = await fetch(ENVOI_DEVIS, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(donnees) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || String(j.success) !== 'true') throw new Error(j.message || r.status);
+    }
     document.getElementById('merci').hidden = false;
     formulaire.reset(); montrerConfiguration(null);
   } catch (err) {
