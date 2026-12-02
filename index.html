@@ -1060,7 +1060,8 @@ async function envoyerAvecEmailJS(d) {
   await envoyer(EMAILJS.modeleProprietaire, commun);   // la demande doit arriver : une erreur ici fait échouer l'envoi
   const t = cle => tx('mc.' + cle);
   try {
-    await envoyer(EMAILJS.modeleClient, { ...commun, photo: '', to_email: d.email, date: new Date().toLocaleDateString({ fr: 'fr-FR', en: 'en-US', es: 'es-ES' }[langue], { dateStyle: 'long' }),
+    await envoyer(EMAILJS.modeleClient, { ...commun, photo: '', to_email: d.email,
+      image_vehicule: `https://cruiserheritage.com/emails/vehicule-${/FJ43/.test(d['Véhicule'] + config) ? 'fj43' : 'fj40'}.jpg`, date: new Date().toLocaleDateString({ fr: 'fr-FR', en: 'en-US', es: 'es-ES' }[langue], { dateStyle: 'long' }),
       t_sujet: t('sujet'), t_titre: t('titre'), t_intro: t('intro').replace('{nom}', d['Nom']), t_recap: t('recap'), t_vehicule: t('vehicule'),
       t_total: t('total'), t_suite_titre: t('suite.titre'), t_suite1: t('suite1'), t_suite2: t('suite2'), t_suite3: t('suite3'),
       t_bouton: t('bouton'), t_mention: t('mention'), t_signature: t('signature'), t_pied: t('pied') });
