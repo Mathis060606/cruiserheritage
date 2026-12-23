@@ -330,7 +330,7 @@
   @media (min-width: 861px) { .modele .contenu { width: min(430px, 100%); } .modele .chiffres { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; } }
 
   /* Tour du 4x4 au défilement */
-  .tour { position: relative; height: 380vh; background: #0b0b0c; }
+  .tour { position: relative; height: 240vh; background: #0b0b0c; }
   .tour .scene { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #0b0b0c url(tour/large/00.webp) center / cover; }
   .tour canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .tour .scene::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #0b0b0c 0%, rgba(11,11,12,0) 16%, rgba(11,11,12,0) 58%, rgba(11,11,12,.78) 90%, #0b0b0c 100%); }
@@ -343,8 +343,9 @@
   .tour .legende .bouton { margin-top: 8px; font-family: var(--texte); letter-spacing: 0; }
   .tour .synthese { z-index: 1; }
   .lecteur { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (min-width: 861px) { .tour .legendes { width: 100%; } .tour .legende .grand em { display: block; } }
   @media (max-width: 860px) { .tour .legendes { bottom: 132px; } .tour .synthese { bottom: 92px; } }
-  @media (orientation: portrait) { .tour { height: 320vh; } .tour .scene { background-image: url(tour/haut/00.webp); } }
+  @media (orientation: portrait) { .tour { height: 220vh; } .tour .scene { background-image: url(tour/haut/00.webp); } }
 
   /* Photos qui s'ouvrent, puis glissent doucement dans leur cadre */
   .anim .ouvre { clip-path: inset(16% 9% 16% 9% round 4px); transition: clip-path 1.3s cubic-bezier(.2, .7, .2, 1); }
@@ -475,9 +476,9 @@
       <canvas aria-hidden="true"></canvas>
       <h2 class="lecteur" id="tour-titre" data-i="tour.titre"></h2>
       <div class="legendes">
-        <p class="legende" data-de="0" data-a=".34"><span class="sur" data-i="tour.1s"></span><span class="grand" data-i="tour.1"></span></p>
-        <p class="legende" data-de=".38" data-a=".68"><span class="sur" data-i="tour.2s"></span><span class="grand" data-i="tour.2"></span></p>
-        <p class="legende" data-de=".72" data-a="1.1"><span class="sur" data-i="tour.3s"></span><span class="grand" data-i="tour.3"></span>
+        <p class="legende" data-de="0" data-a=".31"><span class="sur" data-i="tour.1s"></span><span class="grand" data-i="tour.1"></span></p>
+        <p class="legende" data-de=".36" data-a=".64"><span class="sur" data-i="tour.2s"></span><span class="grand" data-i="tour.2"></span></p>
+        <p class="legende" data-de=".7" data-a="1.1"><span class="sur" data-i="tour.3s"></span><span class="grand" data-i="tour.3"></span>
           <a class="bouton plein vers-configurateur" href="configurateur.html"><span data-i="hero.cta1"></span><span class="fleche" aria-hidden="true">→</span></a></p>
       </div>
       <p class="synthese" data-i="essai.synthese"></p>
@@ -1206,11 +1207,11 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
 // Défilement : tour du 4x4 dans le garage (une image par angle) + léger glissement des photos
 {
   const tour = document.getElementById('tour'), toile = tour.querySelector('canvas'), cx = toile.getContext('2d'), legendes = [...tour.querySelectorAll('.legende')];
-  const N = 96, portrait = matchMedia('(orientation: portrait)'), glisse = [...document.querySelectorAll('.glisse')];
-  let serie = [], pose = 0, dessinee = null, anime = 0, demande = false;
+  const N = 60, portrait = matchMedia('(orientation: portrait)'), glisse = [...document.querySelectorAll('.glisse')];
+  let serie = [], pose = 0, dessinee = null, anime = 0, demande = false, lance = false, nette = 0;
   const pret = i => { for (let k = 0; k < N; k++) for (const j of [i - k, i + k]) if (serie[j]?.pret) return serie[j]; };   // l'image la plus proche déjà reçue
-  const peindre = () => { const im = pret(Math.round(pose)); if (!im || im === dessinee) return; dessinee = im;
-    const w = toile.width, h = toile.height, e = Math.max(w / im.naturalWidth, h / im.naturalHeight), l = im.naturalWidth * e, a = im.naturalHeight * e; cx.drawImage(im, (w - l) / 2, (h - a) / 2, l, a); };
+  const peindre = () => { const im = pret(Math.round(pose)); if (im && im !== dessinee) dessiner(im); };
+  const dessiner = im => { dessinee = im; const w = toile.width, h = toile.height, e = Math.max(w / im.naturalWidth, h / im.naturalHeight), l = im.naturalWidth * e, a = im.naturalHeight * e; cx.imageSmoothingQuality = 'high'; cx.drawImage(im, (w - l) / 2, (h - a) / 2, l, a); };
   const taille = () => { const d = Math.min(devicePixelRatio || 1, 2), w = Math.round(toile.clientWidth * d), h = Math.round(toile.clientHeight * d); if (w === toile.width && h === toile.height) return; toile.width = w; toile.height = h; dessinee = null; peindre(); };
   // d'abord une image sur 8, puis les intermédiaires : l'animation marche tout de suite, puis s'affine
   const charger = async () => { const dossier = portrait.matches ? 'haut' : 'large', s = serie = Array.from({ length: N }, () => new Image()); dessinee = null;
@@ -1220,13 +1221,16 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
   const avance = () => { const r = tour.getBoundingClientRect(); return Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight))); };
   const boucle = () => { const but = avance() * (N - 1); pose += (but - pose) * .16; if (Math.abs(but - pose) < .05) pose = but; peindre();
     for (const l of legendes) l.classList.toggle('la', pose / (N - 1) >= +l.dataset.de && pose / (N - 1) < +l.dataset.a);
-    anime = pose === but ? 0 : requestAnimationFrame(boucle); };
+    clearTimeout(nette); if (pose === but) { anime = 0; if (lance) nette = setTimeout(affiner, 90); } else anime = requestAnimationFrame(boucle); };
+  // à l'arrêt : la même image en très haute définition
+  const affiner = async () => { const i = Math.round(pose), im = new Image(); im.src = `tour/${portrait.matches ? 'haut' : 'large'}-net/${String(i).padStart(2, '0')}.webp`;
+    try { await im.decode(); } catch { return; } if (!anime && Math.round(pose) === i) dessiner(im); };
   const glisser = () => { demande = false; for (const im of glisse) { const c = im.parentElement.getBoundingClientRect(); if (c.bottom < -80 || c.top > innerHeight + 80) continue;
       im.style.setProperty('--g', ((c.top + c.height / 2 - innerHeight / 2) / innerHeight * -.09 * c.height).toFixed(1).replace(/^(-?)(\d+\.?\d*)$/, (_, s, v) => s + Math.min(+v, c.height * .065)) + 'px'); } };
   if (!doux) {
     const suivre = () => { if (!anime) anime = requestAnimationFrame(boucle); if (!demande) { demande = true; requestAnimationFrame(glisser); } };
     taille(); addEventListener('resize', () => { taille(); suivre(); }); addEventListener('scroll', suivre, { passive: true }); suivre();
-    if (!eco) { let lance = false; new IntersectionObserver((l, o) => { if (l.some(e => e.isIntersecting)) { o.disconnect(); lance = true; charger(); } }, { rootMargin: '900px 0px' }).observe(tour);
+    if (!eco) { new IntersectionObserver((l, o) => { if (l.some(e => e.isIntersecting)) { o.disconnect(); lance = true; charger().then(() => { if (!anime) affiner(); }); } }, { rootMargin: '900px 0px' }).observe(tour);
       portrait.addEventListener('change', () => lance && charger()); }
   }
 }

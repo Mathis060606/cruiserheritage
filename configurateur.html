@@ -1496,9 +1496,9 @@ appliquerLangue();
 // ─────────────────────────────────────────────────────────────
 function taille() {
   const w = conteneur.clientWidth, h = conteneur.clientHeight;
-  // garage : finesse limitée au départ (3 millions de points), puis adaptée à la puissance de l'appareil
+  // garage : en mouvement, finesse limitée (6,5 millions de points) puis adaptée à l'appareil ; à l'arrêt, toute la finesse de l'écran
   const fin = Math.min(devicePixelRatio, 2);
-  rendu.setPixelRatio(garage.actif ? Math.max(0.75, Math.min(fin, Math.sqrt((TACTILE ? 1.6e6 : 3e6) / (w * h))) * (garage.repos ? 1.25 : garage.finesse)) : fin);
+  rendu.setPixelRatio(garage.actif ? (garage.repos ? Math.min(fin, Math.sqrt((TACTILE ? 3.2e6 : 9.5e6) / (w * h))) : Math.max(0.85, Math.min(fin, Math.sqrt((TACTILE ? 1.8e6 : 6.5e6) / (w * h))) * garage.finesse)) : fin);
   rendu.setSize(w, h, false); camera.aspect = w / h;
   // élargit le champ de vision quand la zone est étroite, pour garder tout le véhicule
   camera.fov = garage.actif ? THREE.MathUtils.clamp(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(24)) / (w / h)) * 180 / Math.PI, 34, 67) : THREE.MathUtils.clamp(30 * 1.5 / (w / h), 30, 55);
@@ -1524,7 +1524,7 @@ rendu.setAnimationLoop(() => {
   }
   if (garage.actif && !garage.repos && !document.hidden) {   // trop lent (moins de 32 images/s en moyenne) : image un peu moins fine, mouvement plus fluide
     garage.images++; garage.duree += dt;
-    if (garage.images === 45) { if (garage.duree / 45 > 0.031 && garage.finesse > 0.72) { garage.finesse *= 0.85; taille(); } else if (garage.duree / 45 > 0.049 && !ACCUEIL) garage.lent = (garage.lent ?? 0) + 1; if (garage.lent === 3) { garage.lent = 4; choisirAmbiance('studio'); } garage.images = garage.duree = 0; }
+    if (garage.images === 45) { if (garage.duree / 45 > 0.031 && garage.finesse > 0.8) { garage.finesse *= 0.85; taille(); } else if (garage.duree / 45 > 0.049 && !ACCUEIL) garage.lent = (garage.lent ?? 0) + 1; if (garage.lent === 3) { garage.lent = 4; choisirAmbiance('studio'); } garage.images = garage.duree = 0; }
   }
   if (garage.actif && garage.libre && !animCamera) camera.position.copy(garage.libre);
   controles.update();
@@ -1534,7 +1534,7 @@ rendu.setAnimationLoop(() => {
     const cle = camera.position.toArray().concat(camera.quaternion.toArray()).map(v => v.toFixed(3)).join() + rendu.domElement.clientWidth;
     garage.fixe = cle === garage.cle && !animCamera ? garage.fixe + 1 : 0; garage.cle = cle;
     if (garage.repos && garage.fixe > 1) return;
-    if (garage.fixe > 25 && !garage.repos) { garage.repos = true; taille(); }
+    if (garage.fixe > 10 && !garage.repos) { garage.repos = true; garage.finesse = Math.min(1, garage.finesse / 0.85); taille(); }   // et la finesse remonte à chaque arrêt
     else if (garage.repos) { garage.repos = false; garage.images = garage.duree = 0; taille(); }
   }
   rendu.render(scene, camera);
