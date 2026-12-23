@@ -1326,6 +1326,16 @@ function recapHTML(texte) {
            `<td style="padding:9px 0;border-bottom:1px solid #26262a;color:#c8a46a;font-size:14px;text-align:right;white-space:nowrap">${echapper(prix)}</td></tr>`;
   }).join('');
 }
+// Photo de l'e-mail du client : SON véhicule (modèle, teinte, toit, jantes), prise parmi les images de emails/vehicules/
+// (configurateur/outils/video/photos_email.sh). Une image intégrée à l'e-mail serait bloquée par Gmail et Outlook : il faut une vraie adresse.
+// `lien` = adresse de la configuration ; sans configuration (formulaire rempli directement) : photo type du modèle.
+function photoClient(lien, modele) {
+  const p = new URLSearchParams((lien || '').split('#')[1] || ''), v = (cle, defaut) => (/^[a-z_]+$/.test(p.get(cle) || '') ? p.get(cle) : defaut);
+  if (!p.has('carrosserie')) return `https://cruiserheritage.com/emails/vehicule-${modele}.jpg`;
+  const type = v('toit_type', 'sans'), toit = type === 'rigide' ? 'rigide-' + v('toit', 'assorti') : type === 'sans' ? 'sans' : 'bache-' + v('bache', 'noir');   // hard top + soft top : bâche montée
+  const jantes = v('jantes_type', 'origine') === 'black_rhino' ? 'black_rhino' : v('jantes', 'blanc');
+  return `https://cruiserheritage.com/emails/vehicules/${p.get('modele') === 'fj43' ? 'fj43' : 'fj40'}_${v('carrosserie', 'blanc')}_${toit}_${jantes}.jpg`;
+}
 const totalDe = texte => ((texte || '').split('\n').find(l => /^Total/i.test(l)) || '').split(' — ')[1] || '';
 async function envoyerAvecEmailJS(d) {
   const envoyer = (modele, params) => fetch('https://api.emailjs.com/api/v1.0/email/send', {
@@ -1343,7 +1353,7 @@ async function envoyerAvecEmailJS(d) {
   const t = cle => tx('mc.' + cle);
   try {
     await envoyer(EMAILJS.modeleClient, { ...commun, photo: '', to_email: d.email,
-      image_vehicule: `https://cruiserheritage.com/emails/vehicule-${/FJ43/.test(d['Véhicule'] + config) ? 'fj43' : 'fj40'}.jpg`, date: new Date().toLocaleDateString({ fr: 'fr-FR', en: 'en-US', es: 'es-ES' }[langue], { dateStyle: 'long' }),
+      image_vehicule: photoClient(config && lienDevis, /FJ43/.test(d['Véhicule'] + config) ? 'fj43' : 'fj40'), date: new Date().toLocaleDateString({ fr: 'fr-FR', en: 'en-US', es: 'es-ES' }[langue], { dateStyle: 'long' }),
       t_sujet: t('sujet'), t_titre: t('titre'), t_intro: t('intro').replace('{nom}', d['Prénom']), t_recap: t('recap'), t_vehicule: t('vehicule'),
       t_total: t('total'), t_suite_titre: t('suite.titre'), t_suite1: t('suite1'), t_suite2: t('suite2'), t_suite3: t('suite3'),
       t_bouton: t('bouton'), t_mention: t('mention'), t_signature: t('signature'), t_pied: t('pied') });
