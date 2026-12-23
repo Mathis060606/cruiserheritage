@@ -102,6 +102,41 @@
   #toast { position: fixed; bottom: 90px; left: calc((100% - 400px) / 2); transform: translate(-50%, 20px); background: var(--texte); color: #111; padding: 10px 18px; border-radius: 99px; font-size: 13px; opacity: 0; transition: .3s; z-index: 11; pointer-events: none; }
   #toast.visible { opacity: 1; transform: translate(-50%, 0); }
 
+  /* Garage : le 4x4 configuré, en plein écran */
+  .reel { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid var(--accent); color: var(--accent); font-weight: 600; font-size: 14px; transition: .2s; }
+  .reel:hover { background: var(--accent); color: #111; }
+  aside { transition: transform .7s cubic-bezier(.6,0,.2,1); }
+  #barre-garage { position: fixed; right: 36px; top: 28px; display: none; gap: 8px; z-index: 5; }
+  #barre-garage button { min-height: 44px; padding: 0 18px; border-radius: 99px; font-size: 13px; font-weight: 600; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(10px); transition: .2s; }
+  #barre-garage button:hover { border-color: var(--accent); }
+  #barre-garage #garage-devis { background: var(--texte); color: #111; }
+  #synthese { position: fixed; right: 20px; bottom: 12px; display: none; font-size: 12px; color: rgba(255,255,255,.62); z-index: 5; }
+  #rideau { position: fixed; inset: 0; background: #08080a; opacity: 0; pointer-events: none; transition: opacity .45s; z-index: 6; display: grid; place-items: center; font-size: 13px; letter-spacing: .12em; color: var(--accent); }
+  #rideau.ferme { opacity: 1; pointer-events: auto; }
+  body.plein #scene, body.plein #chargement { inset: 0; }
+  body.plein aside { transform: translateX(100%); visibility: hidden; }
+  body.plein header { right: 0; }
+  body.garage [data-vue="dessus"], body.garage #source, body.plein .ambiances, body.plein .haut, body:not(.garage) #synthese { display: none; }
+  body.garage { background: #0b0b0c; }
+  body.garage:not(.plein) header::before { content: ""; position: absolute; inset: 0 0 -30px; background: linear-gradient(rgba(6,6,8,.7), transparent); z-index: -1; pointer-events: none; }
+  body.garage #synthese { right: 420px; }
+  body.plein #synthese { right: 20px; }
+  body.garage .haut a, body.garage .langues button, body.garage .ambiances button { color: #cfcac1; }
+  body.garage .langues button.actif { color: var(--accent); }
+  body.garage .ambiances button.actif { color: #111; }
+  /* Intégré à l'accueil du site : le 4x4 seul, sans aucun bouton (c'est la page qui les affiche) */
+  body.accueil #scene, body.accueil #chargement { inset: 0; }
+  body.accueil header, body.accueil .barre-vues, body.accueil #synthese, body.accueil #barre-garage, body.accueil #chargement span { opacity: 0; pointer-events: none; visibility: hidden; }
+  body.accueil #chargement { display: none; }
+  body.accueil aside { transform: translateX(100%); visibility: hidden; }
+  header, .barre-vues { transition: opacity .6s .3s; }
+  body.plein header::before { content: ""; position: absolute; inset: 0 0 -40px; background: linear-gradient(rgba(6,6,8,.72), transparent); z-index: -1; pointer-events: none; }
+  body.plein .barre-vues { left: 50%; background: rgba(0,0,0,.62); }
+  body.garage .barre-vues button { color: #d8d4cc; }
+  body.plein #toast { left: 50%; }
+  body.plein #barre-garage { display: flex; }
+  body.garage #synthese { display: block; }
+
   @media (max-width: 860px) {
     #scene, #chargement { inset: 0 0 52vh 0; }
     header { right: 0; padding: 16px; }
@@ -117,6 +152,20 @@
     .pied { padding: 14px 16px 18px; }
     .total strong { font-size: 28px; }
     #toast { left: 50%; bottom: calc(52vh + 70px); }
+    .reel { padding: 12px; }
+    body.plein #scene, body.plein #chargement { inset: 0; }
+    body.plein aside { transform: translateY(100%); }
+    body.garage #synthese { right: 0; }
+    body.garage:not(.plein) #synthese { bottom: calc(52vh + 62px); font-size: 10px; }
+    .ambiances [data-id="couchant"], .ambiances [data-id="jour"] { display: none; }
+    body.accueil aside { transform: translateY(100%); }
+    body.plein .barre-vues { bottom: 84px; max-width: calc(100% - 16px); }
+    body.garage .barre-vues [data-t="⤢ Plein écran"], body.garage .barre-vues [data-vue="avant"] { display: none; }
+    body.garage .barre-vues button { min-height: 40px; }
+    body.plein #toast { bottom: 140px; }
+    #barre-garage { left: 8px; right: 8px; top: auto; bottom: 30px; justify-content: center; gap: 6px; }
+    #barre-garage button { padding: 0 13px; font-size: 12px; }
+    #synthese { right: 0; left: 0; bottom: 8px; text-align: center; font-size: 11px; }
   }
 </style>
 </head>
@@ -146,6 +195,7 @@
   <div class="pied">
     <div class="total"><small data-t>Prix total</small><strong id="total">—</strong></div>
     <div class="boutons">
+      <button class="reel" id="voir-garage" data-t>Voir mon 4x4 en grand</button>
       <button class="principal" id="devis" data-t>Demander un devis</button>
       <button class="secondaire" id="partager" title="Copier le lien de cette configuration" data-t>Partager</button>
     </div>
@@ -163,6 +213,13 @@
     </div>
   </div>
 </div>
+<div id="barre-garage">
+  <button id="garage-retour" data-t>← Modifier</button>
+  <button id="garage-photo" data-t>Garder la photo</button>
+  <button id="garage-devis" data-t>Demander un devis</button>
+</div>
+<div id="synthese" data-t>Image de synthèse, non contractuelle</div>
+<div id="rideau"><span data-t>Votre 4x4 entre dans le garage…</span></div>
 <div id="toast"></div>
 <div id="visionneuse"><figure><img id="photo-grande" alt=""><figcaption id="photo-legende"></figcaption></figure></div>
 
@@ -179,6 +236,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 // ─────────────────────────────────────────────────────────────
@@ -371,6 +430,13 @@ const prixBase = () => devise === 'usd' ? PRIX_DE_BASE_USD : PRIX_DE_BASE;
 // Texte français → [anglais, espagnol]
 const TRAD = {
   // interface
+  'Voir mon 4x4 en grand': ['See my 4x4 full screen', 'Ver mi 4x4 a pantalla completa'],
+  'Garage': ['Garage', 'Garaje'],
+  '← Modifier': ['← Edit', '← Modificar'],
+  'Garder la photo': ['Save the photo', 'Guardar la foto'],
+  'Image de synthèse, non contractuelle': ['Computer-generated image, for illustration only', 'Imagen generada por ordenador, no contractual'],
+  'Votre 4x4 entre dans le garage…': ['Your 4x4 is entering the garage…', 'Su 4x4 está entrando en el garaje…'],
+  'Le garage est indisponible sur cet appareil': ['The garage is not available on this device', 'El garaje no está disponible en este dispositivo'],
   'Chargement du véhicule…': ['Loading the vehicle…', 'Cargando el vehículo…'],
   '← Accueil': ['← Home', '← Inicio'],
   'Configurateur': ['Configurator', 'Configurador'],
@@ -504,6 +570,7 @@ const TRAD = {
 const t = fr => langue === 'fr' ? fr : (TRAD[fr]?.[LANGUES.indexOf(langue) - 1] ?? fr);
 
 const AMBIANCES = {
+  garage: { nom: 'Garage' },   // décor de départ (idée de le propriétaire, 22/12/2026)
   studio: { nom: 'Studio', fond: 'radial-gradient(ellipse at 50% 45%, #2a2a2e 0%, #121214 55%, #08080a 100%)', soleil: 0xffffff, force: 2.0, env: 0.7, ombre: 0.5 },
   couchant: { nom: 'Coucher de soleil', fond: 'radial-gradient(ellipse at 50% 70%, #d98a4e 0%, #6b3a2a 40%, #1d1218 100%)', soleil: 0xffb47a, force: 2.3, env: 0.6, ombre: 0.55 },
   jour: { nom: 'Plein jour', fond: 'radial-gradient(ellipse at 50% 40%, #f4f2ee 0%, #d9d6cf 60%, #bdb9b0 100%)', soleil: 0xffffff, force: 2.5, env: 0.85, ombre: 0.3 },
@@ -523,14 +590,15 @@ const VUES = {
 // ─────────────────────────────────────────────────────────────
 const etat = { modele: 'fj40', moteur: 'origine', carrosserie: 'blanc', finition: 'brillant', toit_type: 'sans', toit: 'assorti', bache: 'noir', calandre: 'blanc', jantes_type: 'origine', jantes: 'blanc', pneus: 'standard', sieges: 'banquette', cuir: 'caramel', cuir_cotes: 'identique', fil: 'creme', cuir_style: 'losange', pare_chocs: 'noir', accessoires: new Set(), equipements: new Set() };
 const CASES = ['accessoires', 'equipements'];
-(function lireLien() {
-  const p = new URLSearchParams(location.hash.slice(1));
+const ETAT_DEPART = structuredClone(etat);
+function lireConfiguration(p) {
   for (const cle of Object.keys(etat)) {
     if (!p.has(cle)) continue;
     if (CASES.includes(cle)) etat[cle] = new Set(p.get(cle).split(',').filter(id => CATALOGUE[cle].choix.some(c => c.id === id)));
     else if (CATALOGUE[cle].choix.some(c => c.id === p.get(cle))) etat[cle] = p.get(cle);
   }
-})();
+}
+lireConfiguration(new URLSearchParams(location.hash.slice(1)));
 const trouver = (cle, id = etat[cle]) => CATALOGUE[cle].choix.find(c => c.id === id);
 // Un accessoire ou un toit n'est proposé que s'il existe dans le fichier 3D chargé
 let vehiculeCharge = false;
@@ -586,7 +654,8 @@ soleil.shadow.mapSize.set(2048, 2048);
 Object.assign(soleil.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 });
 soleil.shadow.radius = 6;
 soleil.shadow.bias = -0.0005;
-scene.add(soleil, new THREE.HemisphereLight(0xffffff, 0x222222, 0.3));
+const ciel = new THREE.HemisphereLight(0xffffff, 0x222222, 0.3);
+scene.add(soleil, ciel);
 
 // Sol : ombre portée + ombre de contact douce
 const ombreSol = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.5 }));
@@ -939,14 +1008,15 @@ function installer(objet, source) {
   sourceTexte = source;
   document.getElementById('source').textContent = t(source);
   appliquer(true);
-  document.getElementById('chargement').classList.add('cache');
+  if (garage.actif) { solDuGarage(); document.getElementById('chargement').classList.add('cache'); }
+  else if (demarre) document.getElementById('chargement').classList.add('cache');
 }
 
 const loader = new GLTFLoader();
 const draco = new DRACOLoader(); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/libs/draco/');
 loader.setDRACOLoader(draco);
 function chargerModele(url, ok, progression, echec) { loader.load(url, ok, progression, echec); }
-let modeleCharge = null;
+let modeleCharge = null, demarre = false;
 function chargerVehicule(id) {
   modeleCharge = id;
   document.getElementById('chargement').classList.remove('cache');
@@ -1032,7 +1102,7 @@ function appliquer(immediat = false) {
   const surDevis = actifs().some(cle => trouver(cle).prix === null) || CASES.some(cle => [...etat[cle]].some(id => trouver(cle, id)?.prix === null));
   document.getElementById('total').innerHTML = euros(total) +
     (surDevis ? '<small style="display:block;font:500 12px Manrope,sans-serif;color:var(--doux);text-align:right">' + t('+ options sur devis') + '</small>' : '');
-  etat.total = total;
+  etat.total = total; reveiller();
 
   const p = new URLSearchParams();
   for (const cle of CHOIX_UNIQUES) p.set(cle, etat[cle]);
@@ -1118,9 +1188,12 @@ function galerie() {
 construirePanneau();
 document.getElementById('visionneuse').onclick = () => document.getElementById('visionneuse').classList.remove('ouverte');
 
+const garage = { uR: { value: [1, 1, 1, 1] }, uE: { value: 1 }, allumage: 1, finesse: 1, images: 0, duree: 0, actif: false, pret: null, libre: null };
 // Ambiances
 const zoneAmb = document.getElementById('ambiances');
 function choisirAmbiance(id) {
+  if (id === 'garage') return entrerGarage();
+  if (garage.actif) return quitterGarage().then(() => choisirAmbiance(id));
   const a = AMBIANCES[id];
   conteneur.style.background = a.fond;
   soleil.color.set(a.soleil); soleil.intensity = a.force;
@@ -1132,16 +1205,18 @@ for (const [id, a] of Object.entries(AMBIANCES)) {
   const b = document.createElement('button'); b.textContent = t(a.nom); b.dataset.id = id; b.dataset.t = a.nom;
   b.onclick = () => choisirAmbiance(id); zoneAmb.appendChild(b);
 }
+
+// ambiance neutre posée tout de suite, le garage prend le relais dès qu'il est chargé (voir fin du script)
 choisirAmbiance('studio');
 
 // Vues caméra
 let animCamera = null;
 const zoneVues = document.getElementById('vues');
 for (const [id, v] of Object.entries(VUES)) {
-  const b = document.createElement('button'); b.textContent = t(v.nom); b.dataset.t = v.nom;
+  const b = document.createElement('button'); b.textContent = t(v.nom); b.dataset.t = v.nom; b.dataset.vue = id;
   b.onclick = () => {
     controles.autoRotate = false;
-    const vers = new THREE.Vector3(...v.pos);
+    const vers = new THREE.Vector3(...((garage.actif && VUES_GARAGE[id]) || v.pos));
     let cible = new THREE.Vector3(...(v.cible ?? CIBLE_EXT));
     // FJ43 : 375 mm plus long à l'arrière, recentré → l'habitacle est 18,75 cm plus en avant que sur le FJ40
     if (v.interieur && modeleCharge === 'fj43') { vers.x += 0.1875; cible.x += 0.1875; }
@@ -1158,6 +1233,164 @@ bRot.onclick = () => { controles.autoRotate = !controles.autoRotate; animCamera 
 const bPlein = document.createElement('button'); bPlein.textContent = t('⤢ Plein écran'); bPlein.dataset.t = '⤢ Plein écran';
 bPlein.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
 zoneVues.append(bRot, bPlein);
+
+// ─────────────────────────────────────────────────────────────
+// GARAGE : le client voit son 4x4 dans une vraie salle et tourne librement autour.
+// La lumière de la salle est calculée à l'avance par outils/photo/garage.py (dossier garage/), chargée au premier clic.
+// ─────────────────────────────────────────────────────────────
+const SALLE = { x0: -6.4, x1: 7.2, y0: -7.2, y1: 5.2, h: 3.9, k: 0.6 };   // mêmes valeurs que garage.py (y Blender = -z ici)
+// Les 4 rampes du plafond (uR) et l'enseigne (uE) s'allument séparément
+const GLSL_ALLUMAGE = `uniform float uR[4]; uniform float uE;
+  float allume(vec3 p) { float s = 0., n = 0.; for (int i = 0; i < 4; i++) { float d = p.z - (4.6 - 2.4 * float(i)); float w = exp(-d * d / 3.2) + .02; s += w * uR[i]; n += w; }
+    vec2 e = (p.xy - vec2(-1.5, 2.72)) * vec2(.8, 1.); float lg = p.z < -4.8 ? exp(-dot(e, e) * .75) : .22 * exp(-(p.z + 5.2) * .8) * exp(-pow(p.x + 1.5, 2.) * .12);
+    return max(s / n, uE * lg); }`;
+function eclairage(rampes, enseigne) {      // 0 = noir, 1 = allumé
+  const m = (rampes[0] + rampes[1] + rampes[2] + rampes[3]) / 4;
+  garage.uR.value = rampes; garage.uE.value = enseigne; garage.enseigne.material.color.setScalar(0.62 * Math.max(enseigne, m));
+  scene.environmentIntensity = 0.72 * (0.02 + 0.98 * m); ciel.intensity = 0.5 * m; soleil.intensity = 0.16 * m;
+}
+const DUREE_ALLUMAGE = 2.2;
+function allumer(t) {                       // t en secondes depuis l'entrée
+  const k = q => t < q ? 0 : t < q + 0.05 ? 0.5 : t < q + 0.1 ? 0.25 : 1;
+  eclairage([1.0, 1.25, 1.5, 1.75].map(k), t < 0.35 ? 0 : t < 0.42 ? 0.6 : t < 0.5 ? 0.15 : 1);
+}
+const TACTILE = matchMedia('(pointer: coarse)').matches;
+function chargerGarage() {
+  const lire = (chargeur, url) => chargeur.loadAsync('garage/' + url), images = new THREE.TextureLoader();
+  const image = async (nom, retournee) => {
+    const x = await lire(images, nom + '.webp'); x.colorSpace = THREE.SRGBColorSpace; x.flipY = retournee; x.anisotropy = TACTILE ? 4 : 8; x.needsUpdate = true; return x; };
+  const murs = ['fond', 'gauche', 'droite', 'porte', 'plafond'];
+  return Promise.all([lire(new GLTFLoader(), 'garage.glb'), lire(new EXRLoader(), 'reflets.exr'), image('enseigne', true), image('sol-fj40', true), image('sol-fj43', true), ...murs.map(n => image(n, false))])
+    .then(([gltf, pano, logo, sol40, sol43, ...cartes]) => {
+      const salle = gltf.scene;
+      murs.forEach((n, i) => { const o = salle.getObjectByName('garage_' + n);
+        o.traverse(x => { if (x.isMesh) { x.material = new THREE.MeshBasicMaterial({ map: cartes[i] }); x.material.color.setScalar(SALLE.k); if (n === 'fond' || n === 'droite') x.material.color.multiply(new THREE.Color(1.08, 1, 0.9)); if (n === 'plafond') x.material.color.multiplyScalar(0.4);
+          x.material.onBeforeCompile = s => { s.uniforms.uR = garage.uR; s.uniforms.uE = garage.uE;
+            s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <project_vertex>', '#include <project_vertex>\nvG = (modelMatrix * vec4(transformed, 1.)).xyz;');
+            s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;\n' + GLSL_ALLUMAGE).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= allume(vG);'); }; } }); });
+      // enseigne nette, posée devant l'image précalculée
+      const rond = new THREE.CircleGeometry(1, 96), pr = rond.attributes.position; for (let i = 0; i < pr.count; i++) rond.attributes.uv.setXY(i, 0.5 + pr.getX(i) * 181 / 400, 0.5 + pr.getY(i) * 117 / 260);
+      garage.enseigne = new THREE.Mesh(rond, new THREE.MeshBasicMaterial({ map: logo })); garage.enseigne.scale.set(0.995, 0.995 * 118 / 182, 1); garage.enseigne.position.set(-1.5, 2.72, -SALLE.y1 + 0.179); salle.add(garage.enseigne);
+      salle.getObjectByName('garage_sol').visible = false;
+      // sol en béton poli : lumière calculée + reflet flou en direct
+      const L = SALLE.x1 - SALLE.x0, P = SALLE.y1 - SALLE.y0, px = TACTILE ? 512 : 1024;
+      const sol = new Reflector(new THREE.PlaneGeometry(L, P), { textureWidth: px, textureHeight: px, multisample: 0, clipBias: 0.001, shader: {
+        name: 'SolGarage', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, carte: { value: null }, k: { value: SALLE.k } },
+        vertexShader: `uniform mat4 textureMatrix; varying vec4 vR; varying vec2 vU; varying vec3 vP;
+          void main() { vU = uv; vR = textureMatrix * vec4(position, 1.); vP = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+        fragmentShader: GLSL_ALLUMAGE + `uniform sampler2D tDiffuse, carte; uniform float k; varying vec4 vR; varying vec2 vU; varying vec3 vP;
+          float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+          void main() {
+            vec2 r = vR.xy / vR.w; vec3 c = vec3(0.); float a = h(gl_FragCoord.xy) * 6.283;
+            for (int i = 0; i < 8; i++) { float t = a + float(i) * .785; c += min(textureLod(tDiffuse, r + vec2(cos(t), 1.6 * sin(t)) * .0055 * (.35 + .65 * fract(float(i) * .618)), 2.2).rgb, vec3(4.)); }
+            float cosT = clamp(normalize(cameraPosition - vP).y, 0., 1.);
+            float f = .05 + .55 * pow(1. - cosT, 4.);
+            gl_FragColor = vec4(texture2D(carte, vU).rgb * k * allume(vP) * (1. - .5 * f) + c / 8. * f * mix(.4, 1., max(uE, uR[3])), 1.);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }` } });
+      sol.material.uniforms.uR = garage.uR; sol.material.uniforms.uE = garage.uE;
+      const cible = sol.getRenderTarget(); cible.texture.generateMipmaps = true; cible.texture.minFilter = THREE.LinearMipmapLinearFilter;
+      sol.rotation.x = -Math.PI / 2; sol.position.set((SALLE.x0 + SALLE.x1) / 2, 0, -(SALLE.y0 + SALLE.y1) / 2);
+      salle.add(sol); salle.visible = false; scene.add(salle);
+      pano.mapping = THREE.EquirectangularReflectionMapping;
+      const lumiere = pmrem.fromEquirectangular(pano).texture; pano.dispose();
+      Object.assign(garage, { salle, sol, lumiere, sols: { fj40: sol40, fj43: sol43 } });
+    });
+}
+// L'appareil photo ne traverse jamais les murs : s'il le faut, il se rapproche du véhicule
+function resterDansLaSalle() {
+  const c = controles.target, p = camera.position, m = 0.45;
+  let f = 1;
+  for (const [a, min, max] of [['x', SALLE.x0 + m, SALLE.x1 - m], ['z', -SALLE.y1 + m, -SALLE.y0 - m], ['y', 0.25, SALLE.h - 0.4]]) {
+    const d = p[a] - c[a];
+    if (p[a] > max) f = Math.min(f, (max - c[a]) / d); else if (p[a] < min) f = Math.min(f, (min - c[a]) / d);
+  }
+  if (f < 1) p.lerpVectors(c, p, f);
+}
+const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+const ACCUEIL = new URLSearchParams(location.search).has('accueil');   // affiché dans la page d'accueil du site
+async function entrerGarage({ demarrage = false } = {}) {
+  if (garage.actif || garage.enCours || !vehicule) return;
+  garage.enCours = true;
+  const rideau = document.getElementById('rideau'); if (!demarrage) rideau.classList.add('ferme');
+  try { await Promise.all([garage.pret ??= chargerGarage(), demarrage ? 0 : attendre(480)]); }
+  catch (e) { console.error(e); garage.pret = null; garage.enCours = false; rideau.classList.remove('ferme'); if (!demarrage) toast(t('Le garage est indisponible sur cet appareil')); return; }
+  const mats = [materiaux.Carrosserie, materiaux.Toit];
+  garage.avant = { env: scene.environment, force: scene.environmentIntensity, expo: rendu.toneMappingExposure, soleil: soleil.intensity, couleur: soleil.color.clone(), pos: soleil.position.clone(),
+    mats: mats.map(m => [m, m.envMapIntensity, m.specularIntensity]) };
+  scene.environment = garage.lumiere; rendu.toneMappingExposure = GARAGE_EXPO;
+  for (const m of mats) { m.envMapIntensity = 1; m.specularIntensity = 0.6; }
+  soleil.color.set(0xfff4e6); soleil.position.set(1.5, 8, 3);
+  ombreSol.visible = contact.visible = false; garage.salle.visible = true; solDuGarage();
+  garage.allumage = ACCUEIL || matchMedia('(prefers-reduced-motion: reduce)').matches ? DUREE_ALLUMAGE : 0; allumer(garage.allumage);
+  rendu.shadowMap.autoUpdate = false; rendu.shadowMap.needsUpdate = true;   // véhicule immobile : ombres calculées une seule fois
+  garage.images = garage.duree = garage.fixe = 0; garage.repos = false; garage.actif = true; garage.libre = null; animCamera = null; document.body.classList.add('garage');
+  [...zoneAmb.children].forEach(b => b.classList.toggle('actif', b.dataset.id === 'garage'));
+  limitesCamera(false); controles.autoRotate = false;
+  if (ACCUEIL) poserAccueil();
+  else {
+    controles.target.set(...CIBLE_EXT); camera.position.set(6.1, 1.5, 5.9); taille();
+    animCamera = { de: camera.position.clone(), vers: new THREE.Vector3(...VUES_GARAGE.trois_quarts), cibleDe: controles.target.clone(), cibleVers: new THREE.Vector3(0, 1.12, 0), t: 0, lent: 2.6, interieur: false };
+    [...zoneVues.children].forEach(x => x.classList.toggle('actif', x.dataset.vue === 'trois_quarts'));
+  }
+  await attendre(120); rideau.classList.remove('ferme'); garage.enCours = false;
+}
+const solDuGarage = () => { garage.sol.material.uniforms.carte.value = garage.sols[modeleCharge] ?? garage.sols.fj40; };
+function reveiller() { if (garage.actif) { garage.fixe = -45; rendu.shadowMap.needsUpdate = true; } }   // un choix a changé : on recalcule l'image pendant le fondu
+async function quitterGarage() {
+  if (!garage.actif || garage.enCours) return;
+  garage.enCours = true; pleinEcran(false);
+  const rideau = document.getElementById('rideau'); rideau.classList.add('ferme'); await attendre(460);
+  const a = garage.avant;
+  scene.environment = a.env; scene.environmentIntensity = a.force; ciel.intensity = 0.3; rendu.shadowMap.autoUpdate = true; rendu.toneMappingExposure = a.expo;
+  soleil.intensity = a.soleil; soleil.color.copy(a.couleur); soleil.position.copy(a.pos);
+  for (const [m, e, sp] of a.mats) { m.envMapIntensity = e; m.specularIntensity = sp; }
+  ombreSol.visible = contact.visible = true; garage.salle.visible = false; garage.actif = false; garage.libre = null; animCamera = null;
+  document.body.classList.remove('garage');
+  limitesCamera(false); camera.position.set(...VUES.trois_quarts.pos); controles.target.set(...CIBLE_EXT); taille();
+  rideau.classList.remove('ferme'); garage.enCours = false;
+}
+// Le 4x4 seul, en grand, sans le panneau des options
+function pleinEcran(oui) { document.body.classList.toggle('plein', oui); garage.fixe = 0; garage.repos = false; taille(); if (garage.actif) rendu.render(scene, camera); }
+
+// ── Intégration à l'accueil du site : même cadrage que ses images (images/garage-*.webp), donc le passage image → 3D ne se voit pas
+const CADRES = { large: { l: 1920, h: 1080, champ: 56, cx: 0.69, cy: 0.56, px: 0.72, py: 0.6 }, haut: { l: 1080, h: 1920, champ: 41, cx: 0.5, cy: 0.52, px: 0.5, py: 0.5 } };
+const POSE_ACCUEIL = { pos: [4.29, 1.5, 5.91], cible: [0, 1.15, 0] };
+function cadrerAccueil(w, h) {
+  const c = h > w ? CADRES.haut : CADRES.large, e = Math.max(w / c.l, h / c.h), W = c.l * e, H = c.h * e;      // comme « object-fit: cover »
+  camera.aspect = c.l / c.h; camera.fov = 2 * Math.atan(Math.tan(c.champ * Math.PI / 360) / camera.aspect) * 180 / Math.PI;
+  camera.setViewOffset(W, H, (W - w) * c.px + (0.5 - c.cx) * W, (H - h) * c.py + (0.5 - c.cy) * H, w, h);
+}
+function poserAccueil() {
+  document.body.classList.add('accueil'); controles.enableZoom = false; rendu.domElement.style.touchAction = 'pan-y';   // la molette et le doigt font défiler la page
+  camera.position.set(...POSE_ACCUEIL.pos); controles.target.set(...POSE_ACCUEIL.cible); animCamera = null; garage.libre = null; taille();
+}
+if (ACCUEIL) window.immersion = {
+  choisir(texte, neuf) { if (neuf) Object.assign(etat, structuredClone(ETAT_DEPART)); lireConfiguration(new URLSearchParams(texte)); appliquer(); construirePanneau(); },
+  langue(l, d) { langue = l; devise = d; appliquerLangue(); },
+  teinte() { return [etat.carrosserie, t(trouver('carrosserie').nom)]; },
+  ouvrir() { if (!garage.actif) return; document.body.classList.remove('accueil'); rendu.domElement.style.touchAction = 'none'; limitesCamera(false); camera.clearViewOffset(); taille();
+    animCamera = { de: camera.position.clone(), vers: new THREE.Vector3(...VUES_GARAGE.trois_quarts), cibleDe: controles.target.clone(), cibleVers: new THREE.Vector3(0, 1.12, 0), t: 0, lent: 1.4, interieur: false }; reveiller(); },
+  fermer() { pleinEcran(false); document.getElementById('fenetre').classList.remove('ouverte'); if (garage.actif) { poserAccueil(); reveiller(); } else entrerGarage(); },
+};
+const GARAGE_EXPO = 2;
+const VUES_GARAGE = { trois_quarts: [5.3, 1.45, 5.0], profil: [0, 2.35, 6.75], avant: [6.7, 1.5, 0.9] };   // cadrages propres à la salle (le logo reste visible)
+document.getElementById('voir-garage').onclick = async () => { await entrerGarage(); if (garage.actif) pleinEcran(true); };
+document.getElementById('garage-retour').onclick = () => pleinEcran(false);
+document.getElementById('garage-devis').onclick = () => document.getElementById('devis').click();
+document.getElementById('garage-photo').onclick = () => {
+  resterDansLaSalle(); rendu.render(scene, camera);
+  const src = rendu.domElement, c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+  const u = Math.max(12, Math.round(Math.min(c.width, c.height) / 62)); g.font = `500 ${u}px Manrope, sans-serif`; g.fillStyle = 'rgba(255,255,255,.7)'; g.textAlign = 'right';
+  g.fillText(t('Image de synthèse, non contractuelle') + ' · cruiserheritage.com', c.width - u * 1.5, c.height - u * 1.5);
+  c.toBlob(async b => {
+    const nom = `cruiser-heritage-${etat.modele}.jpg`, f = new File([b], nom, { type: 'image/jpeg' });
+    if (TACTILE && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, 'image/jpeg', 0.92);
+};
 
 // Devis et partage
 const toast = t => { const e = document.getElementById('toast'); e.textContent = t; e.classList.add('visible'); setTimeout(() => e.classList.remove('visible'), 2200); };
@@ -1191,7 +1424,9 @@ function photoDevis() {
   if (!vehicule) return null;
   const pos = camera.position.clone(), cib = controles.target.clone();
   try {
+    garage.libre = null;
     camera.position.set(...VUES.trois_quarts.pos); controles.target.set(...CIBLE_EXT); controles.update();
+    if (garage.actif) resterDansLaSalle();
     rendu.render(scene, camera);
     const src = rendu.domElement, L = 600, H = Math.round(L * src.height / src.width);
     const c = document.createElement('canvas'); c.width = L; c.height = H;
@@ -1201,7 +1436,7 @@ function photoDevis() {
     g.fillStyle = fond; g.fillRect(0, 0, L, H);
     g.drawImage(src, 0, 0, L, H);
     let q = 0.82, url;
-    do { url = c.toDataURL('image/jpeg', q); q -= 0.08; } while (url.length > 36000 && q > 0.3);   // limite EmailJS gratuit : 50 Ko de paramètres au total
+    do { url = c.toDataURL('image/jpeg', q); q -= 0.08; } while (url.length > 36000 && q > (garage.actif ? 0.12 : 0.3));   // limite EmailJS gratuit : 50 Ko de paramètres au total
     return url;
   } catch { return null; }
   finally { camera.position.copy(pos); controles.target.copy(cib); controles.update(); }
@@ -1214,7 +1449,7 @@ function allerAuSite(ancre, devis) {
 }
 document.getElementById('retour').onclick = e => { e.preventDefault(); allerAuSite('configurateur'); };
 document.getElementById('partager').onclick = async () => {
-  try { await navigator.clipboard.writeText(location.href); toast(t('Lien de la configuration copié')); }
+  try { await navigator.clipboard.writeText(location.href.split('?')[0] + location.hash); toast(t('Lien de la configuration copié')); }
   catch { toast(t('Copiez l’adresse de la page pour partager')); }
 };
 
@@ -1261,30 +1496,59 @@ appliquerLangue();
 // ─────────────────────────────────────────────────────────────
 function taille() {
   const w = conteneur.clientWidth, h = conteneur.clientHeight;
+  // garage : finesse limitée au départ (3 millions de points), puis adaptée à la puissance de l'appareil
+  const fin = Math.min(devicePixelRatio, 2);
+  rendu.setPixelRatio(garage.actif ? Math.max(0.75, Math.min(fin, Math.sqrt((TACTILE ? 1.6e6 : 3e6) / (w * h))) * (garage.repos ? 1.25 : garage.finesse)) : fin);
   rendu.setSize(w, h, false); camera.aspect = w / h;
   // élargit le champ de vision quand la zone est étroite, pour garder tout le véhicule
-  camera.fov = THREE.MathUtils.clamp(30 * 1.5 / (w / h), 30, 55);
+  camera.fov = garage.actif ? THREE.MathUtils.clamp(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(24)) / (w / h)) * 180 / Math.PI, 34, 67) : THREE.MathUtils.clamp(30 * 1.5 / (w / h), 30, 55);
+  if (garage.actif && document.body.classList.contains('accueil')) cadrerAccueil(w, h); else if (camera.view) camera.clearViewOffset();
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', taille); taille();
+addEventListener('resize', () => { garage.fixe = 0; taille(); if (garage.actif) rendu.render(scene, camera); }); taille();
 
 
 // Outil de diagnostic, actif seulement avec ?debug dans l'adresse
-if (location.search.includes('debug')) window.__debug = { camera, controles, scene, materiaux, THREE, rendu, AMBIANCES, soleil };
+if (location.search.includes('debug')) window.__debug = { garage, photoDevis, camera, controles, scene, materiaux, THREE, rendu, AMBIANCES, soleil };
 const horloge = new THREE.Clock();
 rendu.setAnimationLoop(() => {
   const dt = Math.min(horloge.getDelta(), 0.05);
   for (const [nom, col] of Object.entries(cibles)) materiaux[nom].color.lerp(col, 1 - Math.pow(0.002, dt));
+  if (garage.actif && garage.allumage < DUREE_ALLUMAGE) { garage.allumage += dt; garage.fixe = 0; allumer(garage.allumage); }
   if (animCamera) {
-    animCamera.t = Math.min(1, animCamera.t + dt / 1.1);
+    animCamera.t = Math.min(1, animCamera.t + dt / (animCamera.lent ?? 1.1));
     const e = 1 - Math.pow(1 - animCamera.t, 3);
     camera.position.lerpVectors(animCamera.de, animCamera.vers, e);
     controles.target.lerpVectors(animCamera.cibleDe, animCamera.cibleVers, e);
     if (animCamera.t >= 1) { limitesCamera(animCamera.interieur); animCamera = null; }
   }
+  if (garage.actif && !garage.repos && !document.hidden) {   // trop lent (moins de 32 images/s en moyenne) : image un peu moins fine, mouvement plus fluide
+    garage.images++; garage.duree += dt;
+    if (garage.images === 45) { if (garage.duree / 45 > 0.031 && garage.finesse > 0.72) { garage.finesse *= 0.85; taille(); } else if (garage.duree / 45 > 0.049 && !ACCUEIL) garage.lent = (garage.lent ?? 0) + 1; if (garage.lent === 3) { garage.lent = 4; choisirAmbiance('studio'); } garage.images = garage.duree = 0; }
+  }
+  if (garage.actif && garage.libre && !animCamera) camera.position.copy(garage.libre);
   controles.update();
+  if (garage.actif) { garage.libre = (garage.libre ?? new THREE.Vector3()).copy(camera.position); resterDansLaSalle(); }
+  // image immobile : une dernière image en finesse maximale, puis plus aucun calcul tant que rien ne bouge (batterie)
+  if (garage.actif) {
+    const cle = camera.position.toArray().concat(camera.quaternion.toArray()).map(v => v.toFixed(3)).join() + rendu.domElement.clientWidth;
+    garage.fixe = cle === garage.cle && !animCamera ? garage.fixe + 1 : 0; garage.cle = cle;
+    if (garage.repos && garage.fixe > 1) return;
+    if (garage.fixe > 25 && !garage.repos) { garage.repos = true; taille(); }
+    else if (garage.repos) { garage.repos = false; garage.images = garage.duree = 0; taille(); }
+  }
   rendu.render(scene, camera);
 });
+
+// DÉMARRAGE : le garage et le véhicule se chargent en même temps, puis les lumières s'allument.
+// Si le garage ne peut pas s'afficher (appareil trop ancien, version de démonstration), on garde le fond neutre.
+(async () => {
+  garage.pret ??= chargerGarage(); garage.pret.catch(() => {});
+  while (!vehicule) await attendre(60);
+  await entrerGarage({ demarrage: true });
+  demarre = true; document.getElementById('chargement').classList.add('cache');
+  if (ACCUEIL) { rendu.render(scene, camera); await attendre(60); try { parent.immersionPrete?.(garage.actif); } catch {} }
+})();
 </script>
 </body>
 </html>
