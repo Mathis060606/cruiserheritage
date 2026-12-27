@@ -108,7 +108,9 @@
   .immersion.ouverte:not(.prete) > p { display: block; animation: attend 1.6s ease-in-out infinite alternate; }
   .immersion > button { display: none; }
   .immersion.ouverte:not(.prete) > button { display: block; position: absolute; z-index: 1; top: calc(16px + env(safe-area-inset-top, 0px)); left: 16px; min-height: 44px; padding: 0 18px; border-radius: 99px; background: rgba(0,0,0,.6); border: 1px solid var(--filet); cursor: pointer; }
-  @keyframes attend { from { opacity: .45; } }
+  .immersion > p::before { content: ""; display: block; width: 38px; height: 38px; margin: 0 auto 14px; border-radius: 50%; border: 2px solid rgba(200,164,106,.28); border-top-color: var(--or); animation: tourne .9s linear infinite; will-change: transform; }
+  @keyframes tourne { to { transform: rotate(360deg); } }
+  @keyframes attend { from { opacity: .7; } }
   .accueil > .cadre { position: relative; height: 100%; padding-block: calc(var(--haut-entete, 108px) + 12px) clamp(28px, 5vh, 56px); display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; pointer-events: none; }
   .accueil > .cadre :is(a, button) { pointer-events: auto; }
   .accueil h1 { font-size: clamp(48px, min(7vw, 12.5vh), 116px); line-height: .92; max-width: 9ch; animation: monte 1.2s .2s cubic-bezier(.2, .7, .2, 1) both; }
@@ -1149,7 +1151,7 @@ if (!CONFIGURATEUR_SUPERPOSE && !eco && matchMedia('(min-width: 861px) and (hove
 if (!CONFIGURATEUR_SUPERPOSE && !eco && matchMedia('(pointer: coarse)').matches && !/2g|3g/.test(navigator.connection?.effectiveType ?? ''))
   addEventListener('load', () => setTimeout(async () => {
     const three = 'https://cdn.jsdelivr.net/npm/three@0.169.0/';
-    for (const u of [three + 'build/three.module.js', 'modeles/fj40-leger.glb', 'garage/garage.glb', 'garage/enseigne.webp', ...['reflets.exr', 'fond.webp', 'gauche.webp', 'droite.webp', 'porte.webp', 'plafond.webp', 'sol-fj40.webp', 'sol-fj43.webp'].map(f => 'garage/tel/' + f)]) {
+    for (const u of [three + 'build/three.module.js', 'modeles/fj40-leger.glb', 'garage/garage.glb', 'garage/enseigne.webp', ...['lumiere.webp', 'fond.webp', 'gauche.webp', 'droite.webp', 'porte.webp', 'plafond.webp', 'sol-fj40.webp', 'sol-fj43.webp', 'cuir-losange-relief.webp', 'cuir-losange-fil.webp'].map(f => 'garage/tel/' + f)]) {
       if (cadre3D) return;   // déjà ouvert : il charge lui-même le reste
       try { await (await fetch(u, { priority: 'low' })).arrayBuffer(); } catch {}
     } }, 1500));
