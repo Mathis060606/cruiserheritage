@@ -229,7 +229,23 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
 } }
 </script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/geometries/RoundedBoxGeometry.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/EXRLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/objects/Reflector.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/libs/meshopt_decoder.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/libs/fflate.module.js">
 
+<script>
+  // Téléphone ou tablette : modèle 3D allégé et réglages économes. Le modèle est demandé tout de suite, sans attendre le reste du code.
+  const TACTILE = matchMedia('(pointer: coarse)').matches;
+  const fichier3D = url => url.replace(/\.glb$/, TACTILE ? '-leger.glb' : '-web.glb');
+  { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.href = fichier3D(`modeles/${/modele=fj43/.test(location.hash) ? 'fj43' : 'fj40'}.glb`); document.head.append(l); }
+</script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -238,7 +254,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // ─────────────────────────────────────────────────────────────
 // CATALOGUE DES OPTIONS — prix provisoires, à remplacer par les vrais
@@ -612,7 +628,7 @@ const choixDispo = cle => CATALOGUE[cle].choix.filter(c => disponible(cle, c) &&
 // SCÈNE 3D
 // ─────────────────────────────────────────────────────────────
 const conteneur = document.getElementById('scene');
-const rendu = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+const rendu = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
 rendu.setPixelRatio(Math.min(devicePixelRatio, 2));
 // Rendu « neutre » : conserve les teintes (l'ancien rendu ACES les éclaircissait d'environ 30 %).
 rendu.toneMapping = THREE.NeutralToneMapping;
@@ -620,6 +636,11 @@ rendu.toneMappingExposure = 0.92;
 rendu.shadowMap.enabled = true;
 rendu.shadowMap.type = THREE.PCFSoftShadowMap;
 conteneur.appendChild(rendu.domElement);
+// Le téléphone a repris la mémoire de la 3D (appel, autre application…) : on recharge ; la configuration est dans l'adresse. Deux fois au plus par visite.
+rendu.domElement.addEventListener('webglcontextlost', () => setTimeout(() => {
+  let n = 9; try { n = +(sessionStorage.getItem('reprises3D') ?? 0); sessionStorage.setItem('reprises3D', n + 1); } catch {}
+  if (n < 2) location.reload();
+}, 800));
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(rendu);
@@ -650,7 +671,7 @@ controles.addEventListener('start', () => { controles.autoRotate = false; animCa
 const soleil = new THREE.DirectionalLight(0xffffff, 2.2);
 soleil.position.set(4, 8, 3);
 soleil.castShadow = true;
-soleil.shadow.mapSize.set(2048, 2048);
+soleil.shadow.mapSize.setScalar(TACTILE ? 1024 : 2048);
 Object.assign(soleil.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 });
 soleil.shadow.radius = 6;
 soleil.shadow.bias = -0.0005;
@@ -1013,9 +1034,10 @@ function installer(objet, source) {
 }
 
 const loader = new GLTFLoader();
-const draco = new DRACOLoader(); draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/libs/draco/');
-loader.setDRACOLoader(draco);
-function chargerModele(url, ok, progression, echec) { loader.load(url, ok, progression, echec); }
+loader.setMeshoptDecoder(MeshoptDecoder);   // modèles compressés par outils/modeles_web.sh
+function chargerModele(url, ok, progression, echec, essais = 3) {   // réseau de téléphone capricieux : on réessaie avant d'abandonner
+  loader.load(fichier3D(url), ok, progression, e => essais > 1 ? setTimeout(() => chargerModele(url, ok, progression, echec, essais - 1), 1500) : echec(e));
+}
 let modeleCharge = null, demarre = false;
 function chargerVehicule(id) {
   modeleCharge = id;
@@ -1254,7 +1276,6 @@ function allumer(t) {                       // t en secondes depuis l'entrée
   const k = q => t < q ? 0 : t < q + 0.05 ? 0.5 : t < q + 0.1 ? 0.25 : 1;
   eclairage([1.0, 1.25, 1.5, 1.75].map(k), t < 0.35 ? 0 : t < 0.42 ? 0.6 : t < 0.5 ? 0.15 : 1);
 }
-const TACTILE = matchMedia('(pointer: coarse)').matches;
 function chargerGarage() {
   const lire = (chargeur, url) => chargeur.loadAsync('garage/' + url), images = new THREE.TextureLoader();
   const image = async (nom, retournee) => {
@@ -1290,6 +1311,8 @@ function chargerGarage() {
             #include <colorspace_fragment>
           }` } });
       sol.material.uniforms.uR = garage.uR; sol.material.uniforms.uE = garage.uE;
+      // téléphone : le reflet du sol (flou) n'est recalculé qu'une image sur deux en mouvement, puis à l'arrêt
+      if (TACTILE) { const reflet = sol.onBeforeRender; let n = 0; sol.onBeforeRender = (...a) => { if (garage.fixe > 8 || garage.fixe < 0 || n++ % 2 === 0) reflet.apply(sol, a); }; }
       const cible = sol.getRenderTarget(); cible.texture.generateMipmaps = true; cible.texture.minFilter = THREE.LinearMipmapLinearFilter;
       sol.rotation.x = -Math.PI / 2; sol.position.set((SALLE.x0 + SALLE.x1) / 2, 0, -(SALLE.y0 + SALLE.y1) / 2);
       salle.add(sol); salle.visible = false; scene.add(salle);
@@ -1337,13 +1360,13 @@ async function entrerGarage({ demarrage = false } = {}) {
   await attendre(120); rideau.classList.remove('ferme'); garage.enCours = false;
 }
 const solDuGarage = () => { garage.sol.material.uniforms.carte.value = garage.sols[modeleCharge] ?? garage.sols.fj40; };
-function reveiller() { if (garage.actif) { garage.fixe = -45; rendu.shadowMap.needsUpdate = true; } }   // un choix a changé : on recalcule l'image pendant le fondu
+function reveiller() { rendu.shadowMap.needsUpdate = true; if (garage.actif) garage.fixe = TACTILE ? -20 : -45; }   // un choix a changé : on recalcule l'image pendant le fondu
 async function quitterGarage() {
   if (!garage.actif || garage.enCours) return;
   garage.enCours = true; pleinEcran(false);
   const rideau = document.getElementById('rideau'); rideau.classList.add('ferme'); await attendre(460);
   const a = garage.avant;
-  scene.environment = a.env; scene.environmentIntensity = a.force; ciel.intensity = 0.3; rendu.shadowMap.autoUpdate = true; rendu.toneMappingExposure = a.expo;
+  scene.environment = a.env; scene.environmentIntensity = a.force; ciel.intensity = 0.3; rendu.shadowMap.autoUpdate = !TACTILE; rendu.shadowMap.needsUpdate = true; rendu.toneMappingExposure = a.expo;
   soleil.intensity = a.soleil; soleil.color.copy(a.couleur); soleil.position.copy(a.pos);
   for (const [m, e, sp] of a.mats) { m.envMapIntensity = e; m.specularIntensity = sp; }
   ombreSol.visible = contact.visible = true; garage.salle.visible = false; garage.actif = false; garage.libre = null; animCamera = null;
@@ -1497,7 +1520,9 @@ appliquerLangue();
 function taille() {
   const w = conteneur.clientWidth, h = conteneur.clientHeight;
   // garage : en mouvement, finesse limitée (6,5 millions de points) puis adaptée à l'appareil ; à l'arrêt, toute la finesse de l'écran
+  // téléphone : même finesse en mouvement et à l'arrêt (changer de taille à chaque arrêt provoquait un à-coup et consommait de la mémoire)
   const fin = Math.min(devicePixelRatio, 2);
+  if (TACTILE) rendu.setPixelRatio(Math.min(fin, Math.sqrt(1.4e6 / (w * h))) * garage.finesse); else
   rendu.setPixelRatio(garage.actif ? (garage.repos ? Math.min(fin, Math.sqrt((TACTILE ? 3.2e6 : 9.5e6) / (w * h))) : Math.max(0.85, Math.min(fin, Math.sqrt((TACTILE ? 1.8e6 : 6.5e6) / (w * h))) * garage.finesse)) : fin);
   rendu.setSize(w, h, false); camera.aspect = w / h;
   // élargit le champ de vision quand la zone est étroite, pour garder tout le véhicule
@@ -1524,7 +1549,7 @@ rendu.setAnimationLoop(() => {
   }
   if (garage.actif && !garage.repos && !document.hidden) {   // trop lent (moins de 32 images/s en moyenne) : image un peu moins fine, mouvement plus fluide
     garage.images++; garage.duree += dt;
-    if (garage.images === 45) { if (garage.duree / 45 > 0.031 && garage.finesse > 0.8) { garage.finesse *= 0.85; taille(); } else if (garage.duree / 45 > 0.049 && !ACCUEIL) garage.lent = (garage.lent ?? 0) + 1; if (garage.lent === 3) { garage.lent = 4; choisirAmbiance('studio'); } garage.images = garage.duree = 0; }
+    if (garage.images === 45) { if (garage.duree / 45 > 0.031 && garage.finesse > (TACTILE ? 0.62 : 0.8)) { garage.finesse *= 0.85; taille(); } else if (garage.duree / 45 > 0.049 && !ACCUEIL) garage.lent = (garage.lent ?? 0) + 1; if (garage.lent === 3) { garage.lent = 4; choisirAmbiance('studio'); } garage.images = garage.duree = 0; }
   }
   if (garage.actif && garage.libre && !animCamera) camera.position.copy(garage.libre);
   controles.update();
@@ -1534,9 +1559,10 @@ rendu.setAnimationLoop(() => {
     const cle = camera.position.toArray().concat(camera.quaternion.toArray()).map(v => v.toFixed(3)).join() + rendu.domElement.clientWidth;
     garage.fixe = cle === garage.cle && !animCamera ? garage.fixe + 1 : 0; garage.cle = cle;
     if (garage.repos && garage.fixe > 1) return;
-    if (garage.fixe > 10 && !garage.repos) { garage.repos = true; garage.finesse = Math.min(1, garage.finesse / 0.85); taille(); }   // et la finesse remonte à chaque arrêt
-    else if (garage.repos) { garage.repos = false; garage.images = garage.duree = 0; taille(); }
+    if (garage.fixe > 10 && !garage.repos) { garage.repos = true; if (!TACTILE) { garage.finesse = Math.min(1, garage.finesse / 0.85); taille(); } }   // et la finesse remonte à chaque arrêt
+    else if (garage.repos) { garage.repos = false; garage.images = garage.duree = 0; if (!TACTILE) taille(); }
   }
+  if (!garage.actif && !demarre) return;   // rien à voir derrière l'écran de chargement : on laisse l'appareil charger
   rendu.render(scene, camera);
 });
 
