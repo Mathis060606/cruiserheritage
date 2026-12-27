@@ -345,11 +345,12 @@
   .lecteur { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (min-width: 861px) { .tour .legendes { width: 100%; } .tour .legende .grand em { display: block; } }
   @media (max-width: 860px) { .tour .legendes { bottom: 132px; } .tour .synthese { bottom: 92px; } }
-  @media (orientation: portrait) { .tour { height: 220vh; } .tour .scene { background-image: url(tour/haut/00.webp); } }
+  @media (orientation: portrait) { .tour { height: 220vh; } .tour .scene { background-image: url(tour/tel/00.webp); } }
 
   /* Photos qui s'ouvrent, puis glissent doucement dans leur cadre */
   .anim .ouvre { clip-path: inset(16% 9% 16% 9% round 4px); transition: clip-path 1.3s cubic-bezier(.2, .7, .2, 1); }
   .anim .ouvre.vu { clip-path: inset(0 0 0 0 round 4px); }
+  @media (pointer: coarse) { .entete.plein { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(11,11,12,.96); } .anim .glisse { will-change: auto !important; } }
   .anim .glisse { scale: 1.14; translate: 0 var(--g, 0px); will-change: translate; }
 
   /* Trait doré qui se dessine le long des étapes */
@@ -1125,7 +1126,7 @@ if (!CONFIGURATEUR_SUPERPOSE && !doux && !eco && !location.hash && scrollY < 50)
   let vue = false; try { vue = !!sessionStorage.getItem('entree'); sessionStorage.setItem('entree', '1'); } catch {}
   if (!vue) {
     const v = entree = document.createElement('video'); v.muted = v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1;
-    v.src = `videos/entree-${portrait.matches ? 'haut' : 'large'}.mp4`; decor.classList.add('entree'); decor.append(v);
+    v.src = `videos/entree-${portrait.matches ? (matchMedia('(pointer: coarse)').matches ? 'tel' : 'haut') : 'large'}.mp4`; decor.classList.add('entree'); decor.append(v);
     const garde = setTimeout(finEntree, 3000); v.onplaying = () => clearTimeout(garde); v.onended = v.onerror = finEntree; v.play().catch(finEntree);
   }
 }
@@ -1144,9 +1145,14 @@ window.immersionPrete = garage => {                             // appelé par l
 };
 if (!CONFIGURATEUR_SUPERPOSE && !eco && matchMedia('(min-width: 861px) and (hover: hover) and (pointer: fine)').matches)
   addEventListener('load', () => setTimeout(() => charger3D(presetTeinte(teinte)), entree ? 4700 : 600));
-// Téléphone : une fois l'accueil affiché et sur une bonne connexion, le modèle 3D léger (2 Mo) est reçu d'avance, sans être ouvert.
+// Téléphone : une fois l'accueil affiché et sur une bonne connexion, les fichiers du simulateur (2 Mo) sont reçus d'avance, sans être ouverts.
 if (!CONFIGURATEUR_SUPERPOSE && !eco && matchMedia('(pointer: coarse)').matches && !/2g|3g/.test(navigator.connection?.effectiveType ?? ''))
-  addEventListener('load', () => setTimeout(() => { if (!cadre3D) for (const u of ['configurateur.html', 'modeles/fj40-leger.glb']) fetch(u, { priority: 'low' }).then(q => q.blob()).catch(() => {}); }, 6000));
+  addEventListener('load', () => setTimeout(async () => {
+    const three = 'https://cdn.jsdelivr.net/npm/three@0.169.0/';
+    for (const u of [three + 'build/three.module.js', 'modeles/fj40-leger.glb', 'garage/garage.glb', 'garage/enseigne.webp', ...['reflets.exr', 'fond.webp', 'gauche.webp', 'droite.webp', 'porte.webp', 'plafond.webp', 'sol-fj40.webp', 'sol-fj43.webp'].map(f => 'garage/tel/' + f)]) {
+      if (cadre3D) return;   // déjà ouvert : il charge lui-même le reste
+      try { await (await fetch(u, { priority: 'low' })).arrayBuffer(); } catch {}
+    } }, 1500));
 // 3. Plein écran
 function ouvrir3D(preset, lien) {
   finEntree(); entete.classList.remove('ouvert'); burger.setAttribute('aria-expanded', 'false');
@@ -1210,16 +1216,16 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
 // Défilement : tour du 4x4 dans le garage (une image par angle) + léger glissement des photos
 {
   const tour = document.getElementById('tour'), toile = tour.querySelector('canvas'), cx = toile.getContext('2d'), legendes = [...tour.querySelectorAll('.legende')];
-  const N = 60, portrait = matchMedia('(orientation: portrait)'), glisse = [...document.querySelectorAll('.glisse')];
-  const tactile = matchMedia('(pointer: coarse)').matches, AUTOUR = tactile ? 4 : 8;
+  const N = matchMedia('(pointer: coarse) and (orientation: portrait)').matches ? 30 : 60, portrait = matchMedia('(orientation: portrait)'), glisse = [...document.querySelectorAll('.glisse')];
+  const tactile = matchMedia('(pointer: coarse)').matches, AUTOUR = tactile ? 3 : 8, REPERE = N / 6;
   let serie = [], pose = 0, proche = false, dessinee = null, anime = 0, demande = false, lance = false, nette = 0;
   const pret = i => { for (let k = 0; k < N; k++) for (const j of [i - k, i + k]) if (serie[j]?.vue) return serie[j].vue; };   // l'image la plus proche déjà ouverte
   const peindre = () => { ouvrir(); const im = pret(Math.round(pose)); if (im && im !== dessinee) dessiner(im); };
   const dessiner = im => { dessinee = im; const w = toile.width, h = toile.height, L = im.naturalWidth ?? im.width, H = im.naturalHeight ?? im.height, e = Math.max(w / L, h / H), l = L * e, a = H * e; cx.imageSmoothingQuality = 'high'; cx.drawImage(im, (w - l) / 2, (h - a) / 2, l, a); };
-  const taille = () => { const d = Math.min(devicePixelRatio || 1, 2), w = Math.round(toile.clientWidth * d), h = Math.round(toile.clientHeight * d); if (w === toile.width && h === toile.height) return; toile.width = w; toile.height = h; dessinee = null; peindre(); };
+  const taille = () => { const d = Math.min(devicePixelRatio || 1, tactile ? 1.75 : 2), w = Math.round(toile.clientWidth * d), h = Math.round(toile.clientHeight * d); if (w === toile.width && h === toile.height) return; toile.width = w; toile.height = h; dessinee = null; peindre(); };
   // Les 60 images restent compressées en mémoire (2 à 4 Mo) ; seules celles autour de la position sont ouvertes, plus une sur 10 en repère.
   // (Ouvertes toutes ensemble, elles prenaient 340 Mo : les téléphones ralentissaient ou rechargeaient la page.)
-  const utile = i => proche && (i % 10 === 0 || Math.abs(i - pose) <= AUTOUR);
+  const utile = i => proche && (i % REPERE === 0 || Math.abs(i - pose) <= AUTOUR);
   const lireImage = async b => { if (self.createImageBitmap) return createImageBitmap(b); const im = new Image(), u = im.src = URL.createObjectURL(b); try { await im.decode(); } finally { URL.revokeObjectURL(u); } return im; };
   let ouvertures = 0;
   const ouvrir = () => {
@@ -1230,7 +1236,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
       lireImage(x.octets).then(v => { if (serie[x.i] === x && utile(x.i)) x.vue = v; else v.close?.(); }, () => { x.octets = null; }).finally(() => { x.ouvre = false; ouvertures--; if (!anime) peindre(); else ouvrir(); });
     } };
   // d'abord une image sur 8, puis les intermédiaires : l'animation marche tout de suite, puis s'affine
-  const charger = async () => { const dossier = portrait.matches ? 'haut' : 'large'; for (const x of serie) x.vue?.close?.(); const s = serie = Array.from({ length: N }, (_, i) => ({ i })); dessinee = null;
+  const charger = async () => { const dossier = N === 30 ? 'tel' : portrait.matches ? 'haut' : 'large'; for (const x of serie) x.vue?.close?.(); const s = serie = Array.from({ length: N }, (_, i) => ({ i })); dessinee = null;
     const ordre = [...new Set([8, 4, 2, 1].flatMap(p => Array.from({ length: Math.ceil(N / p) }, (_, i) => i * p)))];
     const suite = async () => { while (ordre.length && s === serie) { const i = ordre.shift(); try { const q = await fetch(`tour/${dossier}/${String(i).padStart(2, '0')}.webp`); if (q.ok) { s[i].octets = await q.blob(); if (s === serie) ouvrir(); } } catch {} } };
     await Promise.all(Array.from({ length: tactile ? 3 : 6 }, suite)); };
@@ -1244,11 +1250,13 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
   const glisser = () => { demande = false; for (const im of glisse) { const c = im.parentElement.getBoundingClientRect(); if (c.bottom < -80 || c.top > innerHeight + 80) continue;
       im.style.setProperty('--g', ((c.top + c.height / 2 - innerHeight / 2) / innerHeight * -.09 * c.height).toFixed(1).replace(/^(-?)(\d+\.?\d*)$/, (_, s, v) => s + Math.min(+v, c.height * .065)) + 'px'); } };
   if (!doux) {
-    const suivre = () => { if (!anime) anime = requestAnimationFrame(boucle); if (!demande) { demande = true; requestAnimationFrame(glisser); } };
+    const suivre = () => { if (!anime) anime = requestAnimationFrame(boucle); if (!tactile && !demande) { demande = true; requestAnimationFrame(glisser); } };
     taille(); addEventListener('resize', () => { taille(); suivre(); }); addEventListener('scroll', suivre, { passive: true }); suivre();
-    if (!eco) { new IntersectionObserver(l => { proche = l.at(-1).isIntersecting; if (!proche) { ouvrir(); return; }   // loin du tour : toutes les images sont refermées
+    const observer = () => new IntersectionObserver(l => { proche = l.at(-1).isIntersecting; if (!proche) { ouvrir(); return; }   // loin du tour : toutes les images sont refermées
         if (lance) { peindre(); return; } lance = true; charger().then(() => { if (!anime && !tactile) affiner(); }); }, { rootMargin: '900px 0px' }).observe(tour);
-      portrait.addEventListener('change', () => lance && charger()); }
+    // téléphone : rien n'est téléchargé pour le tour tant que le visiteur n'a pas commencé à descendre (l'accueil d'abord)
+    if (!eco) { if (tactile && scrollY < 40) addEventListener('scroll', observer, { once: true, passive: true }); else observer();
+      if (N === 60) portrait.addEventListener('change', () => lance && charger()); }
   }
 }
 const visionneuse = document.getElementById('visionneuse');

@@ -65,11 +65,11 @@
   .choix.actif .case { background: var(--accent); border-color: var(--accent); color: #111; }
   .choix .gauche { display: flex; align-items: center; gap: 12px; }
 
-  .pastilles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  .pastille { aspect-ratio: 1; border-radius: 50%; position: relative; box-shadow: inset 0 -6px 12px rgba(0,0,0,.35), inset 0 4px 8px rgba(255,255,255,.18); transition: transform .2s; }
+  .pastilles { display: grid; grid-template-columns: repeat(7, 1fr); gap: 11px; }
+  .pastille { aspect-ratio: 1; border-radius: 50%; position: relative; box-shadow: inset 0 -3px 7px rgba(0,0,0,.32), inset 0 2px 5px rgba(255,255,255,.18), 0 0 0 1px rgba(255,255,255,.14); transition: transform .2s; }
   .pastille:hover { transform: scale(1.06); }
-  .pastille.actif::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid var(--accent); }
-  .pastilles.petites { grid-template-columns: repeat(6, 1fr); }
+  .pastille.actif::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid var(--accent); }
+  .pastilles.petites { grid-template-columns: repeat(7, 1fr); }
 
   .pied { padding: 22px 30px 26px; border-top: 1px solid var(--ligne); background: rgba(10,10,11,.6); }
   .total { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
@@ -137,6 +137,8 @@
   body.plein #barre-garage { display: flex; }
   body.garage #synthese { display: block; }
 
+  /* Téléphone : pas de flou par-dessus la 3D, il est recalculé à chaque image et ralentit tout */
+  @media (pointer: coarse) { .ambiances, .barre-vues, aside, #fenetre, #barre-garage button { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; } .barre-vues { background: rgba(20,20,22,.72); } }
   @media (max-width: 860px) {
     #scene, #chargement { inset: 0 0 52vh 0; }
     header { right: 0; padding: 16px; }
@@ -144,13 +146,16 @@
     .titre small { font-size: 9px; margin-bottom: 4px; }
     .haut { margin-bottom: 10px; gap: 12px; font-size: 10px; }
     .ambiances button { padding: 6px 10px; font-size: 11px; }
+    .langues .globe { display: none; }
     #source { bottom: calc(52vh + 60px); left: 16px; }
     .barre-vues { left: 50%; bottom: calc(52vh + 12px); }
     .barre-vues button { padding: 7px 10px; font-size: 11px; }
     aside { top: auto; height: 52vh; width: 100%; border-left: 0; border-top: 1px solid var(--ligne); }
     .options { padding: 20px 16px 10px; }
     .pied { padding: 14px 16px 18px; }
-    .total strong { font-size: 28px; }
+    .total strong { font-size: 26px; }
+    .pied { padding: 10px 16px 14px; } .total { margin-bottom: 8px; }
+    .pied .reel, .pied .principal, .pied .secondaire { padding: 0 12px; min-height: 44px; font-size: 13px; }
     #toast { left: 50%; bottom: calc(52vh + 70px); }
     .reel { padding: 12px; }
     body.plein #scene, body.plein #chargement { inset: 0; }
@@ -644,7 +649,8 @@ rendu.domElement.addEventListener('webglcontextlost', () => setTimeout(() => {
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(rendu);
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const lumiereStudio = () => pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+if (!TACTILE) scene.environment = lumiereStudio();   // téléphone : calculée seulement si on quitte le garage
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
 camera.position.set(...VUES.trois_quarts.pos);
@@ -727,7 +733,8 @@ const m = {
 // ─────────────────────────────────────────────────────────────
 // RELIEFS DU CUIR (cartes de normales dessinées en code)
 // ─────────────────────────────────────────────────────────────
-function carteNormale(hauteur, taille = 1024, force = 6) {
+const FINESSE_CUIR = TACTILE ? 512 : 1024;
+function carteNormale(hauteur, taille = FINESSE_CUIR, force = 6) {
   const h = new Float32Array(taille * taille);
   for (let y = 0; y < taille; y++) for (let x = 0; x < taille; x++) h[y * taille + x] = hauteur(x / taille, y / taille);
   const c = document.createElement('canvas'); c.width = c.height = taille;
@@ -773,7 +780,7 @@ function fil_l(u, v) {
 }
 function fil_p(u, v) { const a = fract(u * 7); return fil(a - 0.07, v * 7, 6) || fil(1 - a - 0.07, v * 7, 6); }
 const cartesCuir = {};
-function carteMasque(estFil, taille = 1024) {
+function carteMasque(estFil, taille = FINESSE_CUIR) {
   const c = document.createElement('canvas'); c.width = c.height = taille;
   const g = c.getContext('2d'), img = g.createImageData(taille, taille);
   for (let y = 0; y < taille; y++) for (let x = 0; x < taille; x++) {
@@ -992,6 +999,43 @@ function construireFJ40() {
 // ─────────────────────────────────────────────────────────────
 // CHARGEMENT : vrai fichier 3D s'il existe, sinon FJ40 provisoire
 // ─────────────────────────────────────────────────────────────
+// Téléphone : les ~140 pièces visibles sont soudées par matière (une trentaine de dessins au lieu de 140), sans toucher aux éléments
+// que le client affiche ou masque (accessoires, toits, sièges, jantes) : chacun garde son propre groupe.
+const CALQUE_SANS_REFLET = 1, DANS_LE_REFLET = /^(Carrosserie|Toit|Bache|Pneu|Jantes|Chapeau jantes|Calandre|Pare-chocs|Feux|Chrome_web)$/;
+function regrouper() {
+  const mobiles = new Set([vehicule, ...Object.values(options), ...Object.values(variantes).flatMap(v => Object.values(v).flat())]), lots = new Map(), pos = new THREE.Vector3(), nm = new THREE.Matrix3();
+  vehicule.updateMatrixWorld(true);
+  vehicule.traverse(o => {
+    if (!o.isMesh || Array.isArray(o.material) || o.material.transparent || o.children.length) return;
+    let g = o; while (!mobiles.has(g)) g = g.parent;
+    if (g === o) return;
+    const attr = Object.keys(o.geometry.attributes).sort(), cle = [g.uuid, o.material.uuid, ...attr].join();
+    if (!lots.has(cle)) lots.set(cle, { g, attr, pieces: [] }); lots.get(cle).pieces.push(o);
+  });
+  for (const { g, attr, pieces } of lots.values()) {
+    if (pieces.length < 2) continue;
+    const total = pieces.reduce((n, o) => n + o.geometry.attributes.position.count, 0), index = [], geo = new THREE.BufferGeometry(), inverse = g.matrixWorld.clone().invert();
+    const sorties = Object.fromEntries(attr.map(a => [a, new Float32Array(total * pieces[0].geometry.attributes[a].itemSize)]));
+    let base = 0;
+    for (const o of pieces) {
+      const mat = inverse.clone().multiply(o.matrixWorld), G = o.geometry, n = G.attributes.position.count; nm.getNormalMatrix(mat);
+      for (const a of attr) { const A = G.attributes[a], t = A.itemSize, S = sorties[a];
+        for (let i = 0; i < n; i++) {
+          if (a === 'position' || a === 'normal') { pos.fromBufferAttribute(A, i); if (a === 'position') pos.applyMatrix4(mat); else pos.applyMatrix3(nm).normalize(); pos.toArray(S, (base + i) * 3); }
+          else for (let k = 0; k < t; k++) S[(base + i) * t + k] = A.getComponent(i, k);
+        } }
+      const I = G.index, m = I ? I.count : n, envers = mat.determinant() < 0;   // pièce en miroir : faces à retourner
+      for (let i = 0; i < m; i += 3) { const [x, y, z] = [0, 1, 2].map(k => base + (I ? I.getX(i + k) : i + k)); envers ? index.push(x, z, y) : index.push(x, y, z); }
+      base += n;
+    }
+    for (const a of attr) geo.setAttribute(a, new THREE.BufferAttribute(sorties[a], pieces[0].geometry.attributes[a].itemSize));
+    geo.setIndex(index); const lot = new THREE.Mesh(geo, pieces[0].material); lot.castShadow = lot.receiveShadow = true; g.add(lot);
+    for (const o of pieces) { o.removeFromParent(); o.geometry.dispose(); }
+  }
+  // petites pièces, intérieur et châssis : invisibles dans le reflet flou du sol, on ne les y dessine pas
+  vehicule.traverse(o => { if (o.isMesh && !DANS_LE_REFLET.test(o.material.name)) o.layers.set(CALQUE_SANS_REFLET); });
+  camera.layers.enable(CALQUE_SANS_REFLET);
+}
 let vehicule, options = {}, sourceTexte = '';
 const PREFIXES_VARIANTES = { toit_type: 'toit_', sieges: 'sieges_', jantes_type: 'jantes_' };
 const variantes = { toit_type: {}, sieges: {}, jantes_type: {} };
@@ -1020,6 +1064,7 @@ function installer(objet, source) {
     for (const [cle, pre] of Object.entries(PREFIXES_VARIANTES))
       if (o.name?.startsWith(pre)) { const id = o.name.slice(pre.length).split('__')[0]; (variantes[cle][id] ??= []).push(o); }
   });
+  if (TACTILE && source === '') regrouper();
   vehiculeCharge = true;
   for (const id of [...etat.accessoires]) if (!options[id]) etat.accessoires.delete(id);
   for (const cle of Object.keys(variantes))
@@ -1279,9 +1324,10 @@ function allumer(t) {                       // t en secondes depuis l'entrée
 function chargerGarage() {
   const lire = (chargeur, url) => chargeur.loadAsync('garage/' + url), images = new THREE.TextureLoader();
   const image = async (nom, retournee) => {
-    const x = await lire(images, nom + '.webp'); x.colorSpace = THREE.SRGBColorSpace; x.flipY = retournee; x.anisotropy = TACTILE ? 4 : 8; x.needsUpdate = true; return x; };
+    const x = await lire(images, (TACTILE && nom !== 'enseigne' ? 'tel/' : '') + nom + '.webp');   // téléphone : images deux fois moins larges (4 fois moins de mémoire)
+     x.colorSpace = THREE.SRGBColorSpace; x.flipY = retournee; x.anisotropy = TACTILE ? 4 : 8; x.needsUpdate = true; return x; };
   const murs = ['fond', 'gauche', 'droite', 'porte', 'plafond'];
-  return Promise.all([lire(new GLTFLoader(), 'garage.glb'), lire(new EXRLoader(), 'reflets.exr'), image('enseigne', true), image('sol-fj40', true), image('sol-fj43', true), ...murs.map(n => image(n, false))])
+  return Promise.all([lire(new GLTFLoader(), 'garage.glb'), lire(new EXRLoader(), (TACTILE ? 'tel/' : '') + 'reflets.exr'), image('enseigne', true), image('sol-fj40', true), image('sol-fj43', true), ...murs.map(n => image(n, false))])
     .then(([gltf, pano, logo, sol40, sol43, ...cartes]) => {
       const salle = gltf.scene;
       murs.forEach((n, i) => { const o = salle.getObjectByName('garage_' + n);
@@ -1346,7 +1392,8 @@ async function entrerGarage({ demarrage = false } = {}) {
   for (const m of mats) { m.envMapIntensity = 1; m.specularIntensity = 0.6; }
   soleil.color.set(0xfff4e6); soleil.position.set(1.5, 8, 3);
   ombreSol.visible = contact.visible = false; garage.salle.visible = true; solDuGarage();
-  garage.allumage = ACCUEIL || matchMedia('(prefers-reduced-motion: reduce)').matches ? DUREE_ALLUMAGE : 0; allumer(garage.allumage);
+  garage.allumage = ACCUEIL || TACTILE || matchMedia('(prefers-reduced-motion: reduce)').matches ? DUREE_ALLUMAGE : 0;   // téléphone : 4x4 visible tout de suite
+  allumer(garage.allumage);
   rendu.shadowMap.autoUpdate = false; rendu.shadowMap.needsUpdate = true;   // véhicule immobile : ombres calculées une seule fois
   garage.images = garage.duree = garage.fixe = 0; garage.repos = false; garage.actif = true; garage.libre = null; animCamera = null; document.body.classList.add('garage');
   [...zoneAmb.children].forEach(b => b.classList.toggle('actif', b.dataset.id === 'garage'));
@@ -1366,7 +1413,7 @@ async function quitterGarage() {
   garage.enCours = true; pleinEcran(false);
   const rideau = document.getElementById('rideau'); rideau.classList.add('ferme'); await attendre(460);
   const a = garage.avant;
-  scene.environment = a.env; scene.environmentIntensity = a.force; ciel.intensity = 0.3; rendu.shadowMap.autoUpdate = !TACTILE; rendu.shadowMap.needsUpdate = true; rendu.toneMappingExposure = a.expo;
+  scene.environment = a.env ?? lumiereStudio(); scene.environmentIntensity = a.force; ciel.intensity = 0.3; rendu.shadowMap.autoUpdate = !TACTILE; rendu.shadowMap.needsUpdate = true; rendu.toneMappingExposure = a.expo;
   soleil.intensity = a.soleil; soleil.color.copy(a.couleur); soleil.position.copy(a.pos);
   for (const [m, e, sp] of a.mats) { m.envMapIntensity = e; m.specularIntensity = sp; }
   ombreSol.visible = contact.visible = true; garage.salle.visible = false; garage.actif = false; garage.libre = null; animCamera = null;
@@ -1572,6 +1619,7 @@ rendu.setAnimationLoop(() => {
   garage.pret ??= chargerGarage(); garage.pret.catch(() => {});
   while (!vehicule) await attendre(60);
   await entrerGarage({ demarrage: true });
+  if (!garage.actif) scene.environment ??= lumiereStudio();
   demarre = true; document.getElementById('chargement').classList.add('cache');
   if (ACCUEIL) { rendu.render(scene, camera); await attendre(60); try { parent.immersionPrete?.(garage.actif); } catch {} }
 })();
