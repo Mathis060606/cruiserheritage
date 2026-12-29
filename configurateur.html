@@ -617,6 +617,16 @@ const VUES = {
 const etat = { modele: 'fj40', moteur: 'origine', carrosserie: 'blanc', finition: 'brillant', toit_type: 'sans', toit: 'assorti', bache: 'noir', calandre: 'blanc', jantes_type: 'origine', jantes: 'blanc', pneus: 'standard', sieges: 'banquette', cuir: 'caramel', cuir_cotes: 'identique', fil: 'creme', cuir_style: 'losange', pare_chocs: 'noir', accessoires: new Set(), equipements: new Set() };
 const CASES = ['accessoires', 'equipements'];
 const ETAT_DEPART = structuredClone(etat);
+// Configuration du client gardée à chaque choix : le formulaire du site la retrouve toujours, même s'il quitte le simulateur sans cliquer sur « Demander un devis ».
+let suiviDevis = !new URLSearchParams(location.search).has('accueil');   // dans l'accueil : seulement quand le client a ouvert le simulateur
+let photoGardee = {};   // la capture reste valable tant que le véhicule n'a pas changé (langue ou devise sans effet)
+function memoriserDevis(avecPhoto) {
+  const cle = location.hash.replace(/&devise=\w+/, '');
+  if (avecPhoto) photoGardee = { cle, photo: photoDevis() };
+  const d = { texte: lignes().map(([a, b]) => `${a} — ${b}`).join('\n'), lien: location.origin + location.pathname + location.hash, photo: photoGardee.cle === cle ? photoGardee.photo : null, date: Date.now() };
+  if (LIEN_SITE) try { localStorage.setItem('devis_en_cours', JSON.stringify(d)); } catch {}
+  return d;
+}
 function lireConfiguration(p) {
   for (const cle of Object.keys(etat)) {
     if (!p.has(cle)) continue;
@@ -1240,6 +1250,7 @@ function appliquer(immediat = false) {
   for (const cle of CASES) p.set(cle, [...etat[cle]].join(','));
   p.set('devise', devise);
   history.replaceState(null, '', '#' + p.toString());
+  if (suiviDevis) memoriserDevis();
 }
 const euros = n => n.toLocaleString(LOCALES[langue], { style: 'currency', currency: devise === 'usd' ? 'USD' : 'EUR', maximumFractionDigits: 0 });   // montant déjà dans la devise affichée
 const prixTxt = n => n == null ? t('Sur devis') : n ? '+ ' + euros(conv(n)) : t('Inclus');
@@ -1514,9 +1525,10 @@ if (ACCUEIL) window.immersion = {
   choisir(texte, neuf) { if (neuf) Object.assign(etat, structuredClone(ETAT_DEPART)); lireConfiguration(new URLSearchParams(texte)); appliquer(); construirePanneau(); },
   langue(l, d) { langue = l; devise = d; appliquerLangue(); },
   teinte() { return [etat.carrosserie, t(trouver('carrosserie').nom)]; },
-  ouvrir() { if (!garage.actif) return; document.body.classList.remove('accueil'); rendu.domElement.style.touchAction = 'none'; limitesCamera(false); camera.clearViewOffset(); taille();
+  devis() { return memoriserDevis(suiviDevis); },
+  ouvrir() { suiviDevis = true; memoriserDevis(); if (!garage.actif) return; document.body.classList.remove('accueil'); rendu.domElement.style.touchAction = 'none'; limitesCamera(false); camera.clearViewOffset(); taille();
     animCamera = { de: camera.position.clone(), vers: new THREE.Vector3(...VUES_GARAGE.trois_quarts), cibleDe: controles.target.clone(), cibleVers: new THREE.Vector3(0, 1.12, 0), t: 0, lent: 1.4, interieur: false }; reveiller(); },
-  fermer() { pleinEcran(false); document.getElementById('fenetre').classList.remove('ouverte'); if (garage.actif) { poserAccueil(); reveiller(); } else entrerGarage(); },
+  fermer() { pleinEcran(false); document.getElementById('fenetre').classList.remove('ouverte'); const d = memoriserDevis(true); suiviDevis = false; if (garage.actif) { poserAccueil(); reveiller(); } else entrerGarage(); return d; },
 };
 const GARAGE_EXPO = 2;
 const VUES_GARAGE = { trois_quarts: [5.3, 1.45, 5.0], profil: [0, 2.35, 6.75], avant: [6.7, 1.5, 0.9] };   // cadrages propres à la salle (le logo reste visible)
@@ -1556,12 +1568,8 @@ document.getElementById('envoyer').onclick = () => {
   document.getElementById('fenetre').classList.remove('ouverte');
   if (!LIEN_SITE) { toast(t('Demande prête — l’envoi sera branché sur le site')); return; }
   // Intégré au site : on ouvre le formulaire de contact du site, prérempli avec la configuration
-  const texte = lignes().map(([a, b]) => `${a} — ${b}`).join('\n');
-  try { localStorage.setItem('devis_configuration', texte); } catch {}
-  // Photo du véhicule configuré (vue 3/4 avant) + lien pour rouvrir exactement cette configuration : jointes au devis
-  try { const photo = photoDevis(); if (photo) localStorage.setItem('devis_photo', photo); else localStorage.removeItem('devis_photo'); } catch {}
-  try { localStorage.setItem('devis_lien', location.href.split('?')[0] + '#' + location.hash.slice(1)); } catch {}
-  allerAuSite('contact', texte);
+  // avec la photo du véhicule configuré (vue 3/4 avant) et le lien pour rouvrir exactement cette configuration
+  allerAuSite('contact', memoriserDevis(true).texte);
 };
 // Capture du véhicule tel que configuré, en vue 3/4 avant, sur fond sombre (JPEG ≈ 35 Ko, affichée dans l'e-mail de devis)
 function photoDevis() {
@@ -1591,7 +1599,7 @@ function allerAuSite(ancre, devis) {
   try { if (window.parent !== window && parent.retourDuConfigurateur) return parent.retourDuConfigurateur(ancre, devis, langue); } catch {}
   location.href = `${LIEN_SITE}?lang=${langue}` + (devis ? `&devis=${encodeURIComponent(devis)}` : '') + `#${ancre}`;
 }
-document.getElementById('retour').onclick = e => { e.preventDefault(); allerAuSite('configurateur'); };
+document.getElementById('retour').onclick = e => { e.preventDefault(); if (!ACCUEIL) memoriserDevis(true); allerAuSite('configurateur'); };
 document.getElementById('partager').onclick = async () => {
   try { await navigator.clipboard.writeText(location.href.split('?')[0] + location.hash); toast(t('Lien de la configuration copié')); }
   catch { toast(t('Copiez l’adresse de la page pour partager')); }

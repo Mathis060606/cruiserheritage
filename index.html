@@ -963,6 +963,8 @@ const TEXTES = {
     'Hello {nom}, we have received your quote request. A member of our workshop will contact you personally very soon to discuss your project.',
     'Hola {nom}: hemos recibido su solicitud de presupuesto. Un miembro de nuestro taller se pondrá en contacto con usted muy pronto para hablar de su proyecto.'],
   'mc.recap': ['Votre configuration', 'Your configuration', 'Su configuración'],
+  'mc.sansconfig': ['Configuration à définir ensemble', 'Configuration to be defined together', 'Configuración por definir juntos'],
+  'mc.surdevis': ['Sur devis', 'On request', 'A consultar'],
   'mc.vehicule': ['Véhicule', 'Vehicle', 'Vehículo'],
   'mc.total': ['Total indicatif', 'Indicative total', 'Total orientativo'],
   'mc.suite.titre': ['La suite', 'What happens next', 'Próximos pasos'],
@@ -1087,7 +1089,7 @@ function appliquerLangue(l, memoriser) {
   for (const e of document.querySelectorAll('.vers-configurateur')) e.href = `configurateur.html?lang=${l}&devise=${devise}` + (e.dataset.preset ? '#' + e.dataset.preset : '');
   for (const b of document.querySelectorAll('.langues button[data-l]')) b.setAttribute('aria-pressed', b.dataset.l === l);
   for (const b of document.querySelectorAll('.langues button[data-d]')) b.setAttribute('aria-pressed', b.dataset.d === devise);
-  construireGalerie(); construireTeintes(); if (pret3D) boite3D().langue(langue, devise);
+  construireGalerie(); construireTeintes(); if (pret3D) { boite3D().langue(langue, devise); if (devisOuvert && devisEnCours) joindreDevis(boite3D().devis()); }
 }
 
 // ESSAI DES TEINTES : images du garage (images/garage-*.webp, faites avec le configurateur, film-garage.js n° 5)
@@ -1098,16 +1100,25 @@ const presetTeinte = c => `modele=fj40&carrosserie=${c}&toit_type=rigide&toit=as
 let teinteLibre = null;                                         // nom d'une teinte choisie dans le configurateur mais absente des 8 pastilles
 function construireTeintes() {
   const zone = document.getElementById('teintes'), nom = n => Array.isArray(n) ? n[LANGUES.indexOf(langue)] : n;
-  if (!zone.children.length) for (const [id, hex] of TEINTES) { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = id; b.style.setProperty('--teinte', hex); b.onclick = () => choisirTeinte(id); zone.append(b); }
+  if (!zone.children.length) for (const [i, [id, hex]] of TEINTES.entries()) { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = id; b.style.setProperty('--teinte', hex); b.onclick = () => { choisirTeinte(id); teinteAuDevis(id, i); }; zone.append(b); }
   [...zone.children].forEach((b, i) => { b.setAttribute('aria-pressed', b.dataset.id === teinte); b.setAttribute('aria-label', nom(TEINTES[i][2])); b.title = nom(TEINTES[i][2]); });
   document.getElementById('teinte-nom').textContent = teinteLibre ?? nom(TEINTES.find(x => x[0] === teinte)[2]);
   document.getElementById('essai-suite').href = `configurateur.html?lang=${langue}&devise=${devise}#${presetTeinte(TEINTES.some(x => x[0] === teinte) ? teinte : 'cadet')}`;
 }
 const decor = document.getElementById('decor'), portrait = matchMedia('(orientation: portrait)');
-async function choisirTeinte(id) {
+// Couleur touchée sur l'accueil : elle compte aussi pour le devis. Configuration déjà faite → seule la carrosserie change.
+function teinteAuDevis(id, i) {
+  const d = devisEnCours, n = TEINTES[i][2], ligne = `${['Carrosserie : ', 'Body color: ', 'Carrocería: '][LANGUES.indexOf(langue)]}${Array.isArray(n) ? n[LANGUES.indexOf(langue)] : n}`;
+  if (!d || d.leger) return garderDevis({ leger: true, texte: ligne, lien: `https://cruiserheritage.com/configurateur.html#${presetTeinte(id)}`, date: Date.now() });
+  d.lien = d.lien.replace(/carrosserie=[a-z_]+/, 'carrosserie=' + id);
+  if (pret3D) { const b = boite3D(); b.choisir(d.lien.split('#')[1], true); devisOuvert = true; return joindreDevis(b.devis()); }   // prix et détail recalculés
+  // simulateur pas encore chargé : teinte notée, prix retirés (ils seront recalculés à l'ouverture) pour ne jamais annoncer un total faux
+  garderDevis({ ...d, photo: null, texte: d.texte.split('\n').filter(l => !/^Total/i.test(l)).map(l => (/^(Carrosserie|Body color|Carrocería)/.test(l) ? ligne : l)).join('\n') });
+}
+async function choisirTeinte(id, suivre = true) {
   finEntree(); if (id === teinte) return;
   teinte = id; teinteLibre = null; construireTeintes();
-  if (pret3D) boite3D().choisir(`carrosserie=${id}&calandre=${id === 'blanc' ? 'noir' : 'blanc'}`);
+  if (pret3D && suivre) boite3D().choisir(`carrosserie=${id}` + (devisEnCours && !devisEnCours.leger ? '' : `&calandre=${id === 'blanc' ? 'noir' : 'blanc'}`));
   const p = decor.querySelector('picture:last-of-type').cloneNode(true), im = p.querySelector('img');   // l'image suit aussi : c'est elle qu'on voit sur les appareils sans 3D
   for (const e of p.children) e.srcset = e.srcset.replace(/garage-[a-z]+/g, 'garage-' + id); im.src = `images/garage-${id}-1600.webp`; im.className = 'arrive';
   try { await im.decode(); } catch { return; }
@@ -1119,6 +1130,7 @@ async function choisirTeinte(id) {
 // IMMERSION : entrée dans le garage, puis 4x4 en 3D dans l'accueil ; « Configurer » l'ouvre en plein écran sans changer de page
 // ─────────────────────────────────────────────────────────────
 const immersion = document.getElementById('immersion'), doux = matchMedia('(prefers-reduced-motion: reduce)').matches, eco = !!navigator.connection?.saveData;
+let devisOuvert = false;                                         // le simulateur contient la configuration du client (langue ou devise changée : on la relit)
 let cadre3D = null, pret3D = false, preset3D = null, secours3D = 0;
 const boite3D = () => cadre3D?.contentWindow?.immersion;
 // 1. La vidéo d'entrée (1 Mo, muette), une seule fois par visite. Au moindre souci : l'image.
@@ -1161,6 +1173,7 @@ function ouvrir3D(preset, lien) {
   if (!immersion.classList.contains('ouverte')) history.pushState({ garage: 1 }, '');
   immersion.classList.add('ouverte'); document.documentElement.style.overflow = 'hidden';
   immersion.style.backgroundImage = `url(images/garage-${TEINTES.some(x => x[0] === teinte) ? teinte : 'cadet'}${portrait.matches ? '-haut' : ''}-1600.webp)`;
+  if (!preset && devisEnCours && !devisEnCours.leger) preset = devisEnCours.lien.split('#')[1];   // on reprend la configuration du client (même après un rechargement)
   if (pret3D) { const b = boite3D(); if (preset) b.choisir(preset, true); b.ouvrir(); immersion.classList.add('prete'); cadre3D.focus(); return; }
   if (cadre3D && preset && preset !== preset3D) { cadre3D.remove(); cadre3D = null; }
   charger3D(preset || presetTeinte(teinte));
@@ -1169,8 +1182,8 @@ function ouvrir3D(preset, lien) {
 function fermer3D() {
   if (!immersion.classList.contains('ouverte')) return;
   clearTimeout(secours3D); immersion.classList.remove('ouverte'); immersion.style.backgroundImage = ''; document.documentElement.style.overflow = '';
-  if (pret3D) { const b = boite3D(); b.fermer(); const [id, nom] = b.teinte();
-    if (id !== teinte) { if (TEINTES.some(x => x[0] === id)) choisirTeinte(id); else { teinte = id; teinteLibre = nom; construireTeintes(); } } }
+  if (pret3D) { const b = boite3D(); joindreDevis(b.fermer()); devisOuvert = true; const [id, nom] = b.teinte();
+    if (id !== teinte) { if (TEINTES.some(x => x[0] === id)) choisirTeinte(id, false); else { teinte = id; teinteLibre = nom; construireTeintes(); } } }
 }
 addEventListener('popstate', () => fermer3D());                 // bouton « retour » du navigateur ou du téléphone
 document.getElementById('immersion-fermer').onclick = () => history.back();
@@ -1308,32 +1321,30 @@ for (const m of document.querySelectorAll('.modele')) m.querySelector('.onglet')
   }
 });
 for (const a of document.querySelectorAll('[data-vehicule]'))
-  a.addEventListener('click', () => { document.getElementById('vehicule').value = a.dataset.vehicule; });
+  a.addEventListener('click', () => { listeVehicule.value = a.dataset.vehicule; joindreDevis(devisEnCours, false); });
 
-// Configuration envoyée par le configurateur (« Envoyer la demande »)
-let configuration = parametres.get('devis'), photoDevis = null, lienDevis = '';
-try {
-  configuration ??= localStorage.getItem('devis_configuration');
-  localStorage.removeItem('devis_configuration');
-  if (configuration) { photoDevis = localStorage.getItem('devis_photo'); lienDevis = localStorage.getItem('devis_lien') || ''; }
-  localStorage.removeItem('devis_photo'); localStorage.removeItem('devis_lien');
-} catch {}
-function montrerConfiguration(texte) {
-  if (!texte) { photoDevis = null; lienDevis = ''; }
-  const img = document.getElementById('config-photo');
-  img.hidden = !photoDevis; if (photoDevis) img.src = photoDevis;
-  document.getElementById('configuration').hidden = !texte;
-  document.getElementById('config-apercu').textContent = texte ?? '';
-  document.getElementById('config-texte').value = texte ?? '';
+// Configuration du client : le configurateur la mémorise à chaque choix (`devis_en_cours`), et le formulaire la joint TOUJOURS,
+// que le client ait cliqué sur « Demander un devis », sur « ← Accueil », ou rechargé la page. Il la voit au-dessus du formulaire et peut la retirer.
+let devisEnCours = null, photoDevis = null, lienDevis = '';
+const listeVehicule = document.getElementById('vehicule'), modeleDuDevis = d => (/modele=fj43/.test(d.lien) || /FJ43/.test(d.texte) ? 'fj43' : 'fj40');
+function lireDevis() {
+  try { const d = JSON.parse(localStorage.getItem('devis_en_cours')); if (d?.texte && Date.now() - d.date < 7 * 864e5) return d; } catch {}
+  return null;
 }
-if (configuration) {
-  montrerConfiguration(configuration);
-  document.getElementById('vehicule').value = /FJ43/.test(configuration) ? 'fj43' : 'fj40';
-  requestAnimationFrame(() => document.getElementById('contact').scrollIntoView());
-  // adresse raccourcie : la configuration n'a plus besoin d'y figurer
-  try { history.replaceState(null, '', location.pathname + '?lang=' + langue + '#contact'); } catch {}
+function garderDevis(d) { if (!d) devisOuvert = false; try { if (d) localStorage.setItem('devis_en_cours', JSON.stringify(d)); else localStorage.removeItem('devis_en_cours'); } catch {} joindreDevis(d); }
+function joindreDevis(d, choisir = true) {
+  devisEnCours = d; if (d && choisir) listeVehicule.value = modeleDuDevis(d);
+  const joint = d && listeVehicule.value === modeleDuDevis(d) ? d : null;   // autre véhicule choisi dans la liste (Land Rover…) : la configuration ne le concerne pas
+  photoDevis = joint?.photo || null; lienDevis = joint?.lien || '';
+  const img = document.getElementById('config-photo'), src = joint && (photoDevis || photoClient(lienDevis, modeleDuDevis(joint)));
+  img.hidden = !src; if (src) img.src = src;
+  document.getElementById('configuration').hidden = !joint;
+  document.getElementById('config-apercu').textContent = document.getElementById('config-texte').value = joint?.texte ?? '';
 }
-document.getElementById('config-retirer').onclick = () => montrerConfiguration(null);
+listeVehicule.addEventListener('change', () => joindreDevis(devisEnCours, false));
+document.getElementById('config-retirer').onclick = () => garderDevis(null);
+addEventListener('storage', e => { if (e.key === 'devis_en_cours') joindreDevis(lireDevis()); });          // configurateur ouvert dans un autre onglet
+addEventListener('pageshow', e => { if (e.persisted) joindreDevis(lireDevis()); });
 
 // Envoi des demandes de devis par e-mail vers la boîte de la marque (service FormSubmit : sans compte ;
 // au tout premier envoi, FormSubmit écrit à cette adresse pour faire confirmer l'activation, une seule fois).
@@ -1370,17 +1381,18 @@ async function envoyerAvecEmailJS(d) {
     body: JSON.stringify({ service_id: EMAILJS.service, template_id: modele, user_id: EMAILJS.cle, template_params: params }),
   }).then(async r => { if (!r.ok) throw new Error(await r.text()); });
   const config = d['Configuration'] !== '—' ? d['Configuration'] : '';
+  const modele = /FJ43/.test(d['Véhicule'] + config) ? 'fj43' : 'fj40';
   const commun = {
     nom: d['Nom'], email: d.email, telephone: d['Téléphone'], pays: d['Pays'], vehicule: d['Véhicule'], message: d['Message'],
-    recap_html: config ? recapHTML(config) : '', total: totalDe(config) || '—', lien_configuration: lienDevis || 'https://cruiserheritage.com',
+    recap_html: recapHTML(config || tx('mc.sansconfig')), total: totalDe(config) || tx('mc.surdevis'), lien_configuration: lienDevis || 'https://cruiserheritage.com',
     langue: `${langue.toUpperCase()} · prix en ${devise === 'usd' ? 'dollars (USD)' : 'euros (EUR)'}`, date: new Date().toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }),
-    photo: photoDevis || '', reply_to: d.email,
+    photo: photoDevis || photoClient(config && lienDevis, modele), reply_to: d.email,
   };
   await envoyer(EMAILJS.modeleProprietaire, commun);   // la demande doit arriver : une erreur ici fait échouer l'envoi
   const t = cle => tx('mc.' + cle);
   try {
     await envoyer(EMAILJS.modeleClient, { ...commun, photo: '', to_email: d.email,
-      image_vehicule: photoClient(config && lienDevis, /FJ43/.test(d['Véhicule'] + config) ? 'fj43' : 'fj40'), date: new Date().toLocaleDateString({ fr: 'fr-FR', en: 'en-US', es: 'es-ES' }[langue], { dateStyle: 'long' }),
+      image_vehicule: photoClient(config && lienDevis, modele), date: new Date().toLocaleDateString({ fr: 'fr-FR', en: 'en-US', es: 'es-ES' }[langue], { dateStyle: 'long' }),
       t_sujet: t('sujet'), t_titre: t('titre'), t_intro: t('intro').replace('{nom}', d['Prénom']), t_recap: t('recap'), t_vehicule: t('vehicule'),
       t_total: t('total'), t_suite_titre: t('suite.titre'), t_suite1: t('suite1'), t_suite2: t('suite2'), t_suite3: t('suite3'),
       t_bouton: t('bouton'), t_mention: t('mention'), t_signature: t('signature'), t_pied: t('pied') });
@@ -1436,7 +1448,7 @@ formulaire.addEventListener('submit', async e => {
       if (!r.ok || String(j.success) !== 'true') throw new Error(j.message || r.status);
     }
     document.getElementById('merci').hidden = false;
-    formulaire.reset(); montrerConfiguration(null);
+    formulaire.reset(); garderDevis(null);
   } catch (err) {
     console.warn('Envoi du devis impossible :', err);
     document.getElementById('echec').hidden = false;
@@ -1484,8 +1496,7 @@ window.retourDuConfigurateur = (ancre, devis, l) => {
   try { const d = localStorage.getItem('devise'); if (d === 'eur' || d === 'usd') devise = d; } catch {}
   appliquerLangue(LANGUES.includes(l) ? l : langue, true);
   if (devis) {
-    try { photoDevis = localStorage.getItem('devis_photo'); lienDevis = localStorage.getItem('devis_lien') || ''; localStorage.removeItem('devis_photo'); localStorage.removeItem('devis_lien'); localStorage.removeItem('devis_configuration'); } catch {}
-    montrerConfiguration(devis); document.getElementById('vehicule').value = /modele=fj43/.test(lienDevis) ? 'fj43' : 'fj40';
+    joindreDevis(lireDevis() ?? devisEnCours ?? { texte: devis, lien: '' });
   }
   if (devis || CONFIGURATEUR_SUPERPOSE) document.getElementById(ancre)?.scrollIntoView();   // « ← Accueil » : on reste où l'on était
 };
@@ -1495,6 +1506,12 @@ for (const a of document.querySelectorAll('.vers-configurateur')) a.addEventList
 });
 
 appliquerLangue(langue, false);
+// Au chargement : configuration déjà faite (même après un rechargement) ; `?devis=` = arrivée depuis « Demander un devis » de la page simple du configurateur
+joindreDevis(lireDevis() ?? (parametres.get('devis') ? { texte: parametres.get('devis'), lien: '' } : null));
+if (parametres.get('devis')) {
+  requestAnimationFrame(() => document.getElementById('contact').scrollIntoView());
+  try { history.replaceState(null, '', location.pathname + '?lang=' + langue + '#contact'); } catch {}   // adresse raccourcie
+}
 </script>
 </body>
 </html>
