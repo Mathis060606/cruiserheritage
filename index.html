@@ -1006,6 +1006,10 @@ const TEXTES = {
     'Please fill in the required fields (*): first name, last name, a valid email and phone number, then tick the consent box.',
     'Rellene los campos obligatorios (*): nombre, apellidos, correo válido y teléfono, y marque la casilla de consentimiento.'],
   'f.merci': [
+    'Merci, votre demande est bien envoyée. Un e-mail de confirmation avec votre configuration vous est adressé : pensez à regarder aussi dans les courriers indésirables.',
+    'Thank you, your request has been sent. A confirmation email with your configuration is on its way: please check your spam folder too.',
+    'Gracias, su solicitud se ha enviado correctamente. Le enviamos un correo de confirmación con su configuración: revise también la carpeta de correo no deseado.'],
+  'f.merci.demo': [   // version de démonstration privée uniquement (envoi désactivé)
     'Merci. Votre demande est prête, mais rien n’a été envoyé : sur cette version de démonstration, l’envoi n’est pas encore branché.',
     'Thank you. Your request is ready, but nothing has been sent: sending is not connected yet on this demo version.',
     'Gracias. Su solicitud está lista, pero no se ha enviado nada: en esta versión de demostración el envío aún no está conectado.'],
@@ -1310,7 +1314,7 @@ for (const a of document.querySelectorAll('#menu a')) a.addEventListener('click'
 });
 
 // ─────────────────────────────────────────────────────────────
-// FORMULAIRE DE DEVIS (démonstration : rien n'est envoyé)
+// FORMULAIRE DE DEVIS
 // ─────────────────────────────────────────────────────────────
 const formulaire = document.getElementById('formulaire');
 // La collection : un clic sur une bande ouvre ce modèle
@@ -1414,7 +1418,7 @@ formulaire.addEventListener('submit', async e => {
   document.getElementById('echec').hidden = true;
   if (!ok) return;
   if (formulaire._honey.value) return;   // champ invisible rempli : robot
-  if (!ENVOI_ACTIF) { document.getElementById('merci').hidden = false; return; }
+  if (!ENVOI_ACTIF) { const m = document.getElementById('merci'); m.dataset.i = 'f.merci.demo'; m.textContent = tx('f.merci.demo'); m.hidden = false; return; }
   const bouton = formulaire.querySelector('button[type=submit]');
   const texteBouton = bouton.innerHTML;
   bouton.disabled = true; bouton.textContent = tx('f.envoi');
