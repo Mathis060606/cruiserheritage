@@ -50,11 +50,19 @@
   #source { position: fixed; bottom: 84px; left: 36px; font-size: 11px; color: var(--doux); letter-spacing: .08em; z-index: 2; }
 
   aside { position: fixed; top: 0; right: 0; bottom: 0; width: 400px; background: var(--panneau); border-left: 1px solid var(--ligne); display: flex; flex-direction: column; backdrop-filter: blur(20px); z-index: 4; }
-  .options { flex: 1; overflow-y: auto; padding: 32px 30px 20px; scrollbar-width: thin; scrollbar-color: #333 transparent; }
+  /* Étapes : une rubrique à la fois, la caméra suit */
+  .etapes { display: flex; padding: 14px 14px 0; border-bottom: 1px solid var(--ligne); flex-shrink: 0; }
+  .etapes button { flex: 1 1 auto; min-height: 44px; padding: 0 4px; font-size: 12px; color: var(--doux); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .2s, border-color .2s; white-space: nowrap; }
+  .etapes button:hover { color: var(--texte); }
+  .etapes button.actif { color: var(--texte); border-color: var(--accent); font-weight: 600; }
+  .suivant { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; margin-top: 22px; padding: 0 16px; border-radius: 12px; background: rgba(255,255,255,.06); font-size: 14px; font-weight: 600; transition: .2s; }
+  .suivant:hover { background: rgba(255,255,255,.12); }
+  .options { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 26px 30px 20px; scrollbar-width: thin; scrollbar-color: #333 transparent; }
   .groupe { padding: 22px 0; border-bottom: 1px solid var(--ligne); }
   .groupe:first-child { padding-top: 0; }
-  .groupe h2 { font-size: 11px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase; color: var(--doux); margin-bottom: 14px; display: flex; justify-content: space-between; }
-  .groupe h2 span { letter-spacing: .04em; text-transform: none; font-weight: 500; color: var(--texte); }
+  .groupe h2 { font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--doux); margin-bottom: 14px; display: flex; justify-content: space-between; gap: 10px; }
+  .choix { text-wrap: balance; }
+  .groupe h2 span { white-space: nowrap; letter-spacing: .02em; text-transform: none; font-weight: 500; color: var(--texte); }
 
   .liste { display: flex; flex-direction: column; gap: 6px; }
   .choix { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 16px; border: 1px solid var(--ligne); border-radius: 12px; font-size: 14px; text-align: left; transition: .2s; }
@@ -156,10 +164,18 @@
     .barre-vues { left: 50%; bottom: calc(52vh + 12px); }
     .barre-vues button { padding: 7px 10px; font-size: 11px; }
     aside { top: auto; height: 52vh; width: 100%; border-left: 0; border-top: 1px solid var(--ligne); }
-    .options { padding: 20px 16px 10px; }
+    .options { padding: 16px 16px 10px; }
+    .groupe { padding: 16px 0; } .groupe h2 { margin-bottom: 10px; }
+    .etapes { padding: 0 6px; }
+    .etapes button { font-size: 11.5px; padding: 0 2px; }
     .pied { padding: 14px 16px 18px; }
     .total strong { font-size: 26px; }
-    .pied { padding: 10px 16px 14px; } .total { margin-bottom: 8px; }
+    /* deux lignes au lieu de trois : plus de place pour les options */
+    .pied { padding: 8px 16px 12px; display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+    .pied .boutons { display: contents; }
+    .pied .total { display: block; margin: 0; } .pied .total > small { display: block; font-size: 9px; letter-spacing: .18em; }
+    .pied #devis { grid-area: 1 / 2 / 2 / 4; padding: 0 20px; }
+    .pied .reel { grid-column: 1 / 3; }
     .pied .reel, .pied .principal, .pied .secondaire { padding: 0 12px; min-height: 44px; font-size: 13px; }
     #toast { left: 50%; bottom: calc(52vh + 70px); }
     .reel { padding: 12px; }
@@ -201,6 +217,7 @@
 <div class="barre-vues" id="vues"></div>
 
 <aside>
+  <nav class="etapes" id="etapes"></nav>
   <div class="options" id="options"></div>
   <div class="pied">
     <div class="total"><small data-t>Prix total</small><strong id="total">—</strong></div>
@@ -506,6 +523,15 @@ const TRAD = {
   'Ma configuration Land Cruiser FJ40': ['My Land Cruiser FJ40 configuration', 'Mi configuración Land Cruiser FJ40'],
   'Récapitulatif copié': ['Summary copied', 'Resumen copiado'],
   'Copie impossible sur cet appareil': ['Copying is not possible on this device', 'No se puede copiar en este dispositivo'],
+  // étapes du panneau
+  'Extérieur': ['Exterior', 'Exterior'],
+  'Roues': ['Wheels', 'Ruedas'],
+  'Confort': ['Comfort', 'Confort'],
+  'Mécanique et protection': ['Mechanics and protection', 'Mecánica y protección'],
+  'Éclairage': ['Lighting', 'Iluminación'],
+  'Toit retiré pour voir l’intérieur': ['Roof removed to show the interior', 'Techo retirado para ver el interior'],
+  'Suivant': ['Next', 'Siguiente'],
+  'Voir mon récapitulatif': ['See my summary', 'Ver mi resumen'],
   // titres des groupes
   'Moteur': ['Engine', 'Motor'],
   'Modèle': ['Model', 'Modelo'],
@@ -682,8 +708,8 @@ controles.maxPolarAngle = Math.PI * 0.49;
 controles.enablePan = false;
 controles.autoRotate = true;
 controles.autoRotateSpeed = 0.6;
-function limitesCamera(interieur) {
-  controles.minDistance = interieur ? 0.25 : 4;
+function limitesCamera(interieur, detail) {
+  controles.minDistance = interieur ? 0.25 : detail ? 1.6 : 4;
   controles.maxDistance = interieur ? 0.25 : 12;
   controles.maxPolarAngle = interieur ? Math.PI * 0.9 : Math.PI * 0.49;
   controles.rotateSpeed = interieur ? -0.45 : 1;
@@ -1112,6 +1138,7 @@ function regrouper() {
 }
 let vehicule, options = {}, sourceTexte = '';
 const PREFIXES_VARIANTES = { toit_type: 'toit_', sieges: 'sieges_', jantes_type: 'jantes_' };
+let toitCache = false;   // toit effacé le temps de choisir l'intérieur
 const variantes = { toit_type: {}, sieges: {}, jantes_type: {} };
 let pneuFlanc = null;  // matériau du flanc des pneus + texture BFGoodrich
 function installer(objet, source) {
@@ -1236,6 +1263,7 @@ function appliquer(immediat = false) {
   materiaux['Chapeau jantes'].roughness = chapeauNoir ? 0.6 : 0.07;
   materiaux.Jantes.roughness = j.metal ? 0.1 : (j.id === 'noir' ? 0.6 : 0.35);
   for (const [id, obj] of Object.entries(options)) obj.visible = etat.accessoires.has(id) && permis(trouver('accessoires', id) ?? {});
+  if (toitCache) montrerToit();
 
   let total = prixBase();
   for (const cle of actifs()) total += conv(trouver(cle).prix);
@@ -1258,51 +1286,82 @@ const prixTxt = n => n == null ? t('Sur devis') : n ? '+ ' + euros(conv(n)) : t(
 // ─────────────────────────────────────────────────────────────
 // INTERFACE
 // ─────────────────────────────────────────────────────────────
+// Rangement du panneau : une étape à la fois. Une section = une clé du catalogue ; « ids » n'en montre qu'une partie
+// (les clés et identifiants ne changent pas : liens partagés, devis et e-mails restent identiques).
+const ETAPES = [
+  { nom: 'Modèle', vue: 'trois_quarts', sections: [{ cle: 'modele' }, { cle: 'moteur' }] },
+  { nom: 'Extérieur', vue: 'trois_quarts', sections: [{ cle: 'carrosserie' }, { cle: 'finition' }, { cle: 'toit_type' }, { cle: 'toit' }, { cle: 'bache' }, { cle: 'calandre' }, { cle: 'pare_chocs' }] },
+  { nom: 'Roues', vue: 'roues', sections: [{ cle: 'jantes_type' }, { cle: 'jantes' }, { cle: 'pneus' }] },
+  { nom: 'Intérieur', vue: 'sieges', sections: [{ cle: 'sieges' }, { cle: 'cuir' }, { cle: 'cuir_cotes' }, { cle: 'cuir_style' }, { cle: 'fil' }, { photos: true },
+    { cle: 'accessoires', ids: ['console'], titre: 'Console centrale (dessus en cuir)' },
+    { cle: 'equipements', ids: ['clim', 'radio', 'chauffants', 'volant', 'ceintures', 'tapis', 'usb', 'isolation', 'coffre'], titre: 'Confort' }] },
+  { nom: 'Équipements', vue: 'trois_quarts', sections: [
+    { cle: 'accessoires', ids: ['galerie', 'treuil', 'snorkel', 'roue_secours', 'manilles'], titre: 'Accessoires' },
+    { cle: 'accessoires', ids: ['antibrouillards', 'longue_portee', 'feux_led'], titre: 'Éclairage', plus: { cle: 'equipements', ids: ['phares_led'] } },
+    { cle: 'equipements', ids: ['freins', 'direction', 'ome', 'echappement', 'camera', 'anticorrosion'], titre: 'Mécanique et protection' }] },
+];
+// Ce que la caméra va regarder quand on touche à une option (sinon : la vue de l'étape)
+const VUE_DE = { toit_type: 'toit', toit: 'toit', bache: 'toit', calandre: 'devant', pare_chocs: 'devant',
+  galerie: 'toit', treuil: 'devant', manilles: 'devant', antibrouillards: 'devant', longue_portee: 'devant', feux_led: 'devant', phares_led: 'devant',
+  snorkel: 'snorkel', roue_secours: 'arriere', ome: 'roues', console: 'interieur' };
+let etape = 0;
+function choisirEtape(i) {
+  etape = i; construirePanneau(); document.getElementById('options').scrollTop = 0;
+  allerVue(ETAPES[i].vue);
+}
+function suivreOption(cle, id) {   // on ne bouge que si on regarde ailleurs : le client garde l'angle qu'il a choisi
+  const v = VUE_DE[id] ?? VUE_DE[cle] ?? (CASES.includes(cle) ? null : ETAPES[etape].vue);
+  if (v && v !== vueActive) allerVue(v);
+}
 function construirePanneau() {
-  const zone = document.getElementById('options');
+  const zone = document.getElementById('options'), defile = zone.scrollTop;
+  document.getElementById('etapes').replaceChildren(...ETAPES.map((e, i) => {
+    const b = document.createElement('button'); b.textContent = t(e.nom); b.className = i === etape ? 'actif' : '';
+    if (i === etape) b.setAttribute('aria-current', 'step');
+    b.onclick = () => choisirEtape(i); return b;
+  }));
   zone.innerHTML = '';
-  for (const [cle, g] of Object.entries(CATALOGUE)) {
+  for (const s of ETAPES[etape].sections) {
+    if (s.photos) { zone.appendChild(galerie()); continue; }
+    const g = CATALOGUE[s.cle];
     if (g.si && !g.si(etat)) continue;
-    const liste_dispo = choixDispo(cle);
-    if (liste_dispo.length === 0 || (cle in PREFIXES_VARIANTES && liste_dispo.length < 2)) continue;
+    const offre = [s, s.plus].filter(Boolean).flatMap(x => choixDispo(x.cle).filter(c => !x.ids || x.ids.includes(c.id)).map(c => [x.cle, c]));
+    if (!offre.length || (s.cle in PREFIXES_VARIANTES && offre.length < 2)) continue;
     const bloc = document.createElement('section');
     bloc.className = 'groupe';
-    const sel = g.type === 'cases' ? '' : t(trouver(cle).nom);
-    bloc.innerHTML = `<h2>${t(g.titre)}<span>${g.type === 'couleur' ? sel + ' · ' + prixTxt(trouver(cle).prix) : ''}</span></h2>`;
+    bloc.innerHTML = `<h2>${t(s.titre ?? g.titre)}<span>${g.type === 'couleur' ? t(trouver(s.cle).nom) + ' · ' + prixTxt(trouver(s.cle).prix) : ''}</span></h2>`;
     const liste = document.createElement('div');
-    if (g.type === 'couleur') {
-      liste.className = 'pastilles' + (g.petit ? ' petites' : '');
-      for (const c of g.choix) {
-        const b = document.createElement('button');
-        b.className = 'pastille' + (etat[cle] === c.id ? ' actif' : '');
+    liste.className = g.type === 'couleur' ? 'pastilles' + (g.petit ? ' petites' : '') : 'liste';
+    for (const [cle, c] of offre) {
+      const cases = g.type === 'cases', actif = cases ? etat[cle].has(c.id) : etat[cle] === c.id;
+      const b = document.createElement('button');
+      b.setAttribute('aria-pressed', actif);
+      if (g.type === 'couleur') {
+        b.className = 'pastille' + (actif ? ' actif' : '');
         const hex = c.hex ?? trouver(cle === 'fil' || cle === 'cuir_cotes' ? 'cuir' : 'carrosserie').hex;
         b.style.background = c.metal ? `linear-gradient(135deg, #fff, #8a8a8a 45%, #eee 60%, #777)` : hex;
         if (c.id === 'assorti') b.style.background = `linear-gradient(135deg, ${hex} 50%, #ecebe6 50%)`;
-        b.title = `${t(c.nom)} — ${prixTxt(c.prix)}`;
-        b.onclick = () => { etat[cle] = c.id; appliquer(); construirePanneau(); };
-        liste.appendChild(b);
-      }
-    } else {
-      liste.className = 'liste';
-      for (const c of liste_dispo) {
-        const actif = g.type === 'cases' ? etat[cle].has(c.id) : etat[cle] === c.id;
-        const b = document.createElement('button');
+        b.title = `${t(c.nom)} — ${prixTxt(c.prix)}`; b.setAttribute('aria-label', b.title);
+      } else {
         b.className = 'choix' + (actif ? ' actif' : '');
-        b.innerHTML = g.type === 'cases'
-          ? `<span class="gauche"><span class="case">${actif ? '✓' : ''}</span>${t(c.nom)}</span><span class="prix">${prixTxt(c.prix)}</span>`
-          : `<span>${t(c.nom)}</span><span class="prix">${prixTxt(c.prix)}</span>`;
-        b.onclick = () => {
-          if (g.type === 'cases') etat[cle].has(c.id) ? etat[cle].delete(c.id) : etat[cle].add(c.id);
-          else etat[cle] = c.id;
-          appliquer(); construirePanneau();
-        };
-        liste.appendChild(b);
+        b.innerHTML = (cases ? `<span class="gauche"><span class="case">${actif ? '✓' : ''}</span>${t(c.nom)}</span>` : `<span>${t(c.nom)}</span>`) + `<span class="prix">${prixTxt(c.prix)}</span>`;
       }
+      b.onclick = () => {
+        if (cases) etat[cle].has(c.id) ? etat[cle].delete(c.id) : etat[cle].add(c.id);
+        else etat[cle] = c.id;
+        appliquer(); construirePanneau(); suivreOption(cle, c.id);
+      };
+      liste.appendChild(b);
     }
     bloc.appendChild(liste);
     zone.appendChild(bloc);
-    if (cle === 'cuir_style') zone.appendChild(galerie());
   }
+  const suite = ETAPES[etape + 1], b = document.createElement('button');
+  b.className = 'suivant';
+  b.innerHTML = `<span>${suite ? t('Suivant') + (langue === 'fr' ? ' : ' : ': ') + t(suite.nom) : t('Voir mon récapitulatif')}</span><span aria-hidden="true">→</span>`;
+  b.onclick = () => suite ? choisirEtape(etape + 1) : document.getElementById('devis').click();
+  zone.appendChild(b);
+  zone.scrollTop = defile;
 }
 // Photos d'intérieurs réalisés (fournies par le propriétaire) : vignettes + agrandissement
 const PHOTOS = [
@@ -1352,22 +1411,46 @@ for (const [id, a] of Object.entries(AMBIANCES)) {
 choisirAmbiance('studio');
 
 // Vues caméra
-let animCamera = null;
+let animCamera = null, vueActive = 'trois_quarts';
 const zoneVues = document.getElementById('vues');
+// Cadrages rapprochés, utilisés par les options (sans bouton dans la barre des vues)
+const DETAILS = {
+  roues: { pos: [2.15, 0.72, 2.85], cible: [1.1, 0.46, 0.7] },
+  devant: { pos: [4.6, 1.25, 1.75], cible: [1.45, 0.85, 0] },
+  toit: { pos: [4.3, 2.75, 4.5], cible: [-0.2, 1.35, 0] },
+  snorkel: { pos: [3.4, 1.9, 3.4], cible: [0.7, 1.25, 0.4] },
+  sieges: { pos: [0.55, 3.0, 1.75], cible: [-0.25, 0.95, 0], sansToit: true },
+};
+// Intérieur vu d'en haut : le toit s'efface le temps de choisir (il revient dès qu'on regarde ailleurs, et sur la photo du devis)
+function cacherToit(oui) {
+  if (toitCache === oui) return;
+  toitCache = oui; montrerToit();
+  if (oui && etat.toit_type !== 'sans') toast(t('Toit retiré pour voir l’intérieur'));
+  reveiller();
+}
+function montrerToit() {
+  const c = trouver('toit_type'), choisis = 'montre' in c ? c.montre : [etat.toit_type];
+  for (const [id, objs] of Object.entries(variantes.toit_type ?? {})) for (const o of objs) o.visible = choisis.includes(id) && !(toitCache && id !== 'hardtop_sol');
+  if (options.galerie) options.galerie.visible = !toitCache && etat.accessoires.has('galerie') && etat.toit_type === 'rigide';
+}
+function allerVue(id, lent = 1.5) {
+  const v = DETAILS[id] ?? VUES[id];
+  controles.autoRotate = false; vueActive = id; cacherToit(!!v.sansToit);
+  const vers = new THREE.Vector3(...((garage.actif && VUES_GARAGE[id]) || v.pos));
+  let cible = new THREE.Vector3(...(v.cible ?? CIBLE_EXT));
+  // FJ43 : 375 mm plus long à l'arrière, recentré → l'habitacle est 18,75 cm plus en avant que sur le FJ40
+  if ((v.interieur || id in DETAILS) && modeleCharge === 'fj43') { vers.x += 0.1875; cible.x += 0.1875; }
+  // à l'intérieur, la cible est juste devant les yeux : tourner la souris = tourner la tête
+  if (v.interieur) cible = vers.clone().add(cible.sub(vers).normalize().multiplyScalar(0.25));
+  controles.minDistance = 0.05; controles.maxDistance = 12; controles.maxPolarAngle = Math.PI * 0.9;
+  const de = camera.position.clone(), dedans = p => Math.hypot(p.x, p.z) < 1.6;
+  animCamera = { de, vers, cibleDe: controles.target.clone(), cibleVers: cible, t: 0, lent, interieur: !!v.interieur, detail: id in DETAILS,
+    tourne: !dedans(de) && !dedans(vers) };   // d'une vue extérieure à l'autre : on tourne autour du 4x4 au lieu de le traverser
+  [...zoneVues.children].forEach(x => x.classList.toggle('actif', x.dataset.vue === id));
+}
 for (const [id, v] of Object.entries(VUES)) {
   const b = document.createElement('button'); b.textContent = t(v.nom); b.dataset.t = v.nom; b.dataset.vue = id;
-  b.onclick = () => {
-    controles.autoRotate = false;
-    const vers = new THREE.Vector3(...((garage.actif && VUES_GARAGE[id]) || v.pos));
-    let cible = new THREE.Vector3(...(v.cible ?? CIBLE_EXT));
-    // FJ43 : 375 mm plus long à l'arrière, recentré → l'habitacle est 18,75 cm plus en avant que sur le FJ40
-    if (v.interieur && modeleCharge === 'fj43') { vers.x += 0.1875; cible.x += 0.1875; }
-    // à l'intérieur, la cible est juste devant les yeux : tourner la souris = tourner la tête
-    if (v.interieur) cible = vers.clone().add(cible.sub(vers).normalize().multiplyScalar(0.25));
-    controles.minDistance = 0.05; controles.maxDistance = 12; controles.maxPolarAngle = Math.PI * 0.9;
-    animCamera = { de: camera.position.clone(), vers, cibleDe: controles.target.clone(), cibleVers: cible, t: 0, interieur: !!v.interieur };
-    [...zoneVues.children].forEach(x => x.classList.toggle('actif', x === b));
-  };
+  b.onclick = () => allerVue(id);
   zoneVues.appendChild(b);
 }
 const bRot = document.createElement('button'); bRot.textContent = t('⟳ Rotation'); bRot.dataset.t = '⟳ Rotation';
@@ -1482,7 +1565,7 @@ async function entrerGarage({ demarrage = false } = {}) {
   if (TACTILE) { const premiere = !garage.suite; await preparerMatieres(); if (premiere && demarre) setTimeout(garage.suite, 250); }
   garage.images = garage.duree = garage.fixe = 0; garage.repos = false; garage.actif = true; garage.libre = null; animCamera = null; document.body.classList.add('garage');
   [...zoneAmb.children].forEach(b => b.classList.toggle('actif', b.dataset.id === 'garage'));
-  limitesCamera(false); controles.autoRotate = false;
+  limitesCamera(false); controles.autoRotate = false; vueActive = 'trois_quarts'; cacherToit(false);
   if (ACCUEIL) poserAccueil();
   else {
     controles.target.set(...CIBLE_EXT); camera.position.set(6.1, 1.5, 5.9); taille();
@@ -1503,7 +1586,7 @@ async function quitterGarage() {
   for (const [m, e, sp] of a.mats) { m.envMapIntensity = e; m.specularIntensity = sp; }
   ombreSol.visible = contact.visible = true; garage.salle.visible = false; garage.actif = false; garage.libre = null; animCamera = null;
   document.body.classList.remove('garage');
-  limitesCamera(false); camera.position.set(...VUES.trois_quarts.pos); controles.target.set(...CIBLE_EXT); taille();
+  vueActive = 'trois_quarts'; cacherToit(false); limitesCamera(false); camera.position.set(...VUES.trois_quarts.pos); controles.target.set(...CIBLE_EXT); taille();
   rideau.classList.remove('ferme'); garage.enCours = false;
 }
 // Le 4x4 seul, en grand, sans le panneau des options
@@ -1518,7 +1601,7 @@ function cadrerAccueil(w, h) {
   camera.setViewOffset(W, H, (W - w) * c.px + (0.5 - c.cx) * W, (H - h) * c.py + (0.5 - c.cy) * H, w, h);
 }
 function poserAccueil() {
-  document.body.classList.add('accueil'); controles.enableZoom = false; rendu.domElement.style.touchAction = 'pan-y';   // la molette et le doigt font défiler la page
+  document.body.classList.add('accueil'); limitesCamera(false); etape = 0; vueActive = 'trois_quarts'; cacherToit(false); construirePanneau(); controles.enableZoom = false; rendu.domElement.style.touchAction = 'pan-y';   // la molette et le doigt font défiler la page
   camera.position.set(...POSE_ACCUEIL.pos); controles.target.set(...POSE_ACCUEIL.cible); animCamera = null; garage.libre = null; taille();
 }
 if (ACCUEIL) window.immersion = {
@@ -1532,7 +1615,7 @@ if (ACCUEIL) window.immersion = {
 };
 const GARAGE_EXPO = 2;
 const VUES_GARAGE = { trois_quarts: [5.3, 1.45, 5.0], profil: [0, 2.35, 6.75], avant: [6.7, 1.5, 0.9] };   // cadrages propres à la salle (le logo reste visible)
-document.getElementById('voir-garage').onclick = async () => { await entrerGarage(); if (garage.actif) pleinEcran(true); };
+document.getElementById('voir-garage').onclick = async () => { await entrerGarage(); if (garage.actif) { pleinEcran(true); if (vueActive !== 'trois_quarts') allerVue('trois_quarts'); } };
 document.getElementById('garage-retour').onclick = () => pleinEcran(false);
 document.getElementById('garage-devis').onclick = () => document.getElementById('devis').click();
 document.getElementById('garage-photo').onclick = () => {
@@ -1574,7 +1657,9 @@ document.getElementById('envoyer').onclick = () => {
 // Capture du véhicule tel que configuré, en vue 3/4 avant, sur fond sombre (JPEG ≈ 35 Ko, affichée dans l'e-mail de devis)
 function photoDevis() {
   if (!vehicule) return null;
-  const pos = camera.position.clone(), cib = controles.target.clone();
+  const pos = camera.position.clone(), cib = controles.target.clone(), { minDistance, maxDistance, maxPolarAngle } = controles;
+  Object.assign(controles, { minDistance: 0.05, maxDistance: 12, maxPolarAngle: Math.PI * 0.49 });   // depuis l'habitacle, la photo reste prise de l'extérieur
+  const sansToit = toitCache; if (sansToit) { toitCache = false; montrerToit(); }
   try {
     garage.libre = null;
     camera.position.set(...VUES.trois_quarts.pos); controles.target.set(...CIBLE_EXT); controles.update();
@@ -1591,7 +1676,7 @@ function photoDevis() {
     do { url = c.toDataURL('image/jpeg', q); q -= 0.08; } while (url.length > 36000 && q > (garage.actif ? 0.12 : 0.3));   // limite EmailJS gratuit : 50 Ko de paramètres au total
     return url;
   } catch { return null; }
-  finally { camera.position.copy(pos); controles.target.copy(cib); controles.update(); }
+  finally { if (sansToit) { toitCache = true; montrerToit(); } Object.assign(controles, { minDistance, maxDistance, maxPolarAngle }); camera.position.copy(pos); controles.target.copy(cib); controles.update(); if (garage.actif) garage.libre = pos.clone(); }
 }
 // Retour vers le site. Si le site a ouvert le configurateur par-dessus sa propre page
 // (version en ligne), c'est lui qui reprend la main ; sinon on change de page.
@@ -1663,18 +1748,24 @@ addEventListener('resize', () => { garage.fixe = 0; taille(); if (garage.actif) 
 
 
 // Outil de diagnostic, actif seulement avec ?debug dans l'adresse
-if (location.search.includes('debug')) window.__debug = { garage, photoDevis, camera, controles, scene, materiaux, THREE, rendu, AMBIANCES, soleil };
+if (location.search.includes('debug')) window.__debug = { allerVue, DETAILS, choisirEtape, garage, photoDevis, camera, controles, scene, materiaux, THREE, rendu, AMBIANCES, soleil };
 const horloge = new THREE.Clock();
 rendu.setAnimationLoop(() => {
-  const dt = Math.min(horloge.getDelta(), 0.05);
+  const ecoule = horloge.getDelta(), dt = Math.min(ecoule, 0.05);
   for (const [nom, col] of Object.entries(cibles)) materiaux[nom].color.lerp(col, 1 - Math.pow(0.002, dt));
   if (garage.actif && garage.allumage < DUREE_ALLUMAGE) { garage.allumage += dt; garage.fixe = 0; allumer(garage.allumage); }
   if (animCamera) {
-    animCamera.t = Math.min(1, animCamera.t + dt / (animCamera.lent ?? 1.1));
-    const e = 1 - Math.pow(1 - animCamera.t, 3);
-    camera.position.lerpVectors(animCamera.de, animCamera.vers, e);
+    animCamera.t = Math.min(1, animCamera.t + Math.min(ecoule, 0.16) / (animCamera.lent ?? 1.1));   // temps réel : même durée sur un appareil lent
+    const u = animCamera.t, e = u * u * u * (u * (6 * u - 15) + 10);   // départ et arrivée en douceur
+    const { de, vers } = animCamera;
+    camera.position.lerpVectors(de, vers, e);
+    if (animCamera.tourne) {
+      const a0 = Math.atan2(de.z, de.x), ecart = Math.atan2(Math.sin(Math.atan2(vers.z, vers.x) - a0), Math.cos(Math.atan2(vers.z, vers.x) - a0));
+      const a = a0 + ecart * e, r0 = Math.hypot(de.x, de.z), r = r0 + (Math.hypot(vers.x, vers.z) - r0) * e;
+      camera.position.x = Math.cos(a) * r; camera.position.z = Math.sin(a) * r;
+    }
     controles.target.lerpVectors(animCamera.cibleDe, animCamera.cibleVers, e);
-    if (animCamera.t >= 1) { limitesCamera(animCamera.interieur); animCamera = null; }
+    if (animCamera.t >= 1) { limitesCamera(animCamera.interieur, animCamera.detail); animCamera = null; garage.libre = null; }
   }
   if (garage.actif && !garage.repos && !document.hidden) {   // trop lent (moins de 32 images/s en moyenne) : image un peu moins fine, mouvement plus fluide
     garage.images++; garage.duree += dt;
