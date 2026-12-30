@@ -1390,7 +1390,7 @@ async function envoyerAvecEmailJS(d) {
     nom: d['Nom'], email: d.email, telephone: d['Téléphone'], pays: d['Pays'], vehicule: d['Véhicule'], message: d['Message'],
     recap_html: recapHTML(config || tx('mc.sansconfig')), total: totalDe(config) || tx('mc.surdevis'), lien_configuration: lienDevis || 'https://cruiserheritage.com',
     langue: `${langue.toUpperCase()} · prix en ${devise === 'usd' ? 'dollars (USD)' : 'euros (EUR)'}`, date: new Date().toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' }),
-    photo: photoDevis || photoClient(config && lienDevis, modele), reply_to: d.email,
+    photo: photoClient(config && lienDevis, modele), reply_to: d.email,   // une vraie adresse : la messagerie Hostinger n'affiche pas une image intégrée à l'e-mail (capture exacte = bouton « Ouvrir sa configuration en 3D »)
   };
   await envoyer(EMAILJS.modeleProprietaire, commun);   // la demande doit arriver : une erreur ici fait échouer l'envoi
   const t = cle => tx('mc.' + cle);
