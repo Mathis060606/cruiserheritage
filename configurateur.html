@@ -45,6 +45,9 @@
   .barre-vues button:hover { color: var(--texte); }
   .barre-vues button.actif { color: var(--texte); background: rgba(255,255,255,.1); }
 
+  #b-zoom { position: fixed; right: 424px; top: 50%; min-height: 44px; padding: 0 18px 0 14px; border-radius: 99px; background: rgba(12,12,14,.72); border: 1px solid rgba(255,255,255,.22); color: var(--texte); font-size: 13px; font-weight: 600; z-index: 2; transition: background .2s; }
+  #b-zoom:hover { background: rgba(40,40,44,.85); } #b-zoom::before { content: '−'; margin-right: 8px; color: var(--accent); font-size: 17px; line-height: 1; } #b-zoom.plus::before { content: '+'; }
+  #b-zoom[hidden], body.accueil #b-zoom, body.plein #b-zoom { display: none; }
   #chargement { position: fixed; inset: 0 400px 0 0; display: grid; place-items: center; font-size: 12px; letter-spacing: .3em; text-transform: uppercase; color: var(--doux); z-index: 3; transition: opacity .6s; }
   #chargement.cache { opacity: 0; pointer-events: none; }
   #source { position: fixed; bottom: 84px; left: 36px; font-size: 11px; color: var(--doux); letter-spacing: .08em; z-index: 2; }
@@ -162,6 +165,7 @@
     .langues .globe { display: none; }
     #source { bottom: calc(52vh + 60px); left: 16px; }
     .barre-vues { left: 50%; bottom: calc(52vh + 12px); }
+    #b-zoom { right: 12px; top: 72px; font-size: 12px; }
     .barre-vues button { padding: 7px 10px; font-size: 11px; }
     #b-rotation { font-size: 0; } #b-rotation::before { content: '⟳'; font-size: 14px; }   /* place pour « Portes » */
     aside { top: auto; height: 52vh; width: 100%; border-left: 0; border-top: 1px solid var(--ligne); }
@@ -216,6 +220,7 @@
 <div id="source"></div>
 
 <div class="barre-vues" id="vues"></div>
+<button id="b-zoom" type="button" hidden></button>
 
 <aside>
   <nav class="etapes" id="etapes"></nav>
@@ -362,6 +367,7 @@ const CATALOGUE = {
     { id: 'blanc', nom: 'Blanc', hex: '#e9e7e0', prix: 0 },
     { id: 'noir', nom: 'Noir mat', hex: '#1a1a1a', prix: 350 },
     { id: 'chrome', nom: 'Chrome', hex: '#d8d8d8', prix: 900, metal: true },
+    { id: 'assorti', nom: 'Couleur carrosserie', hex: null, prix: 0 },   // 30/12/2026, demande de le propriétaire ; prix à confirmer
   ]},
   pneus: { titre: 'Pneus', type: 'liste', choix: [
     { id: 'standard', nom: 'Pneus standard', prix: 0 },
@@ -516,6 +522,8 @@ const TRAD = {
   'Dessus': ['Top', 'Superior'],
   'Intérieur': ['Interior', 'Interior'],
   'Portes': ['Doors', 'Puertas'],
+  'Dézoomer': ['Zoom out', 'Alejar'],
+  'Zoomer': ['Zoom in', 'Acercar'],
   '⟳ Rotation': ['⟳ Rotate', '⟳ Rotación'],
   '⤢ Plein écran': ['⤢ Full screen', '⤢ Pantalla completa'],
   'Plein écran indisponible ici': ['Full screen is not available here', 'Pantalla completa no disponible aquí'],
@@ -1292,13 +1300,14 @@ function appliquer(immediat = false) {
   if (STYLE_CUIR_PRET) reliefCuir(etat.cuir_style);
   else { materiaux.Cuir.normalMap = null; materiaux.Cuir.needsUpdate = true; }
   const j = trouver('jantes');
-  viser('Jantes', j.hex, immediat);
-  materiaux.Jantes.metalness = j.metal ? 1 : 0.3;
+  const jAssorti = j.id === 'assorti';   // même peinture que la carrosserie (métallisée ou non, brillante ou mate)
+  viser('Jantes', j.hex ?? coul, immediat);
+  materiaux.Jantes.metalness = jAssorti ? materiaux.Carrosserie.metalness : j.metal ? 1 : 0.3;
   const chapeauNoir = j.id === 'noir';
   viser('Chapeau jantes', chapeauNoir ? '#161616' : '#ebebeb', immediat);
   materiaux['Chapeau jantes'].metalness = chapeauNoir ? 0.3 : 1;
   materiaux['Chapeau jantes'].roughness = chapeauNoir ? 0.6 : 0.07;
-  materiaux.Jantes.roughness = j.metal ? 0.1 : (j.id === 'noir' ? 0.6 : 0.35);
+  materiaux.Jantes.roughness = jAssorti ? materiaux.Carrosserie.roughness : j.metal ? 0.1 : (j.id === 'noir' ? 0.6 : 0.35);
   for (const [id, obj] of Object.entries(options)) obj.visible = etat.accessoires.has(id) && permis(trouver('accessoires', id) ?? {});
   if (toitCache) montrerToit();
 
@@ -1329,8 +1338,7 @@ const ETAPES = [
   { nom: 'Modèle', vue: 'trois_quarts', sections: [{ cle: 'modele' }, { cle: 'moteur' }] },
   { nom: 'Extérieur', vue: 'trois_quarts', sections: [{ cle: 'carrosserie' }, { cle: 'finition' }, { cle: 'toit_type' }, { cle: 'toit' }, { cle: 'bache' }, { cle: 'calandre' }, { cle: 'pare_chocs' }] },
   { nom: 'Roues', vue: 'roues', sections: [{ cle: 'jantes_type' }, { cle: 'jantes' }, { cle: 'pneus' }] },
-  { nom: 'Intérieur', vue: 'sieges', sections: [{ cle: 'sieges' }, { cle: 'cuir' }, { cle: 'cuir_cotes' }, { cle: 'cuir_style' }, { cle: 'fil' }, { photos: true },
-    { cle: 'accessoires', ids: ['console'], titre: 'Console centrale (dessus en cuir)' },
+  { nom: 'Intérieur', vue: 'sieges', sections: [{ cle: 'sieges', plus: { cle: 'accessoires', ids: ['console'] } }, { cle: 'cuir' }, { cle: 'cuir_cotes' }, { cle: 'cuir_style' }, { cle: 'fil' }, { photos: true },
     { cle: 'equipements', ids: ['clim', 'radio', 'chauffants', 'volant', 'ceintures', 'tapis', 'usb', 'isolation', 'coffre'], titre: 'Confort' }] },
   { nom: 'Équipements', vue: 'trois_quarts', sections: [
     { cle: 'accessoires', ids: ['galerie', 'treuil', 'snorkel', 'roue_secours', 'manilles'], titre: 'Accessoires' },
@@ -1340,7 +1348,7 @@ const ETAPES = [
 // Ce que la caméra va regarder quand on touche à une option (sinon : la vue de l'étape)
 const VUE_DE = { toit_type: 'toit', toit: 'toit', bache: 'toit', calandre: 'devant', pare_chocs: 'devant',
   galerie: 'toit', treuil: 'devant', manilles: 'devant', antibrouillards: 'devant', longue_portee: 'devant', feux_led: 'devant', phares_led: 'devant',
-  snorkel: 'snorkel', roue_secours: 'arriere', ome: 'roues', console: 'interieur' };
+  snorkel: 'snorkel', roue_secours: 'arriere', ome: 'roues', console: 'sieges' };
 let etape = 0;
 // Toutes les options sont à la suite ; les titres du haut sont des raccourcis, et la caméra suit la partie affichée
 const zoneOptions = document.getElementById('options');
@@ -1351,20 +1359,22 @@ function marquerEtape(i) {
   [...document.getElementById('etapes').children].forEach((b, n) => { b.classList.toggle('actif', n === i); n === i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'); });
 }
 function choisirEtape(i) {
-  marquerEtape(i); raccourci = performance.now() + 900;
+  marquerEtape(i); raccourci = performance.now() + 2500;
   zoneOptions.scrollTo({ top: i ? partie(i).offsetTop - zoneOptions.offsetTop : 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  if (ETAPES[i].vue !== vueActive) allerVue(ETAPES[i].vue);
+  if (dezoome || ETAPES[i].vue !== vueActive) allerVue(ETAPES[i].vue);
 }
+for (const e of ['wheel', 'touchstart', 'scrollend']) zoneOptions.addEventListener(e, () => { raccourci = 0; }, { passive: true });   // le client reprend la main
 zoneOptions.addEventListener('scroll', () => {
   if (performance.now() < raccourci) return;   // défilement lancé par un raccourci
   const repere = zoneOptions.scrollTop + zoneOptions.clientHeight * 0.4;
   let i = 0; while (i + 1 < ETAPES.length && partie(i + 1).offsetTop - zoneOptions.offsetTop <= repere) i++;
   if (i === etape) return;
   marquerEtape(i); clearTimeout(pauseDefilement);
-  pauseDefilement = setTimeout(() => { if (ETAPES[etape].vue !== vueActive) allerVue(ETAPES[etape].vue); }, 220);   // on attend que le client s'arrête
+  pauseDefilement = setTimeout(() => { if (dezoome || ETAPES[etape].vue !== vueActive) allerVue(ETAPES[etape].vue); }, 220);   // on attend que le client s'arrête
 }, { passive: true });
 function suivreOption(cle, id, i) {   // on ne bouge que si on regarde ailleurs : le client garde l'angle qu'il a choisi
   const v = VUE_DE[id] ?? VUE_DE[cle] ?? (CASES.includes(cle) ? null : ETAPES[i].vue);
+  if (dezoome && i === etape) return;   // le client a dézoomé : on le laisse regarder le 4x4 entier
   if (v && v !== vueActive) allerVue(v);
 }
 function construirePanneau() {
@@ -1389,14 +1399,14 @@ function construirePanneau() {
     const liste = document.createElement('div');
     liste.className = g.type === 'couleur' ? 'pastilles' + (g.petit ? ' petites' : '') : 'liste';
     for (const [cle, c] of offre) {
-      const cases = g.type === 'cases', actif = cases ? etat[cle].has(c.id) : etat[cle] === c.id;
+      const cases = CASES.includes(cle), actif = cases ? etat[cle].has(c.id) : etat[cle] === c.id;
       const b = document.createElement('button');
       b.setAttribute('aria-pressed', actif);
       if (g.type === 'couleur') {
         b.className = 'pastille' + (actif ? ' actif' : '');
         const hex = c.hex ?? trouver(cle === 'fil' || cle === 'cuir_cotes' ? 'cuir' : 'carrosserie').hex;
         b.style.background = c.metal ? `linear-gradient(135deg, #fff, #8a8a8a 45%, #eee 60%, #777)` : hex;
-        if (c.id === 'assorti') b.style.background = `linear-gradient(135deg, ${hex} 50%, #ecebe6 50%)`;
+        if (c.id === 'assorti' && cle === 'toit') b.style.background = `linear-gradient(135deg, ${hex} 50%, #ecebe6 50%)`;
         b.title = `${t(c.nom)} — ${prixTxt(c.prix)}`; b.setAttribute('aria-label', b.title);
       } else {
         b.className = 'choix' + (actif ? ' actif' : '');
@@ -1472,6 +1482,19 @@ const DETAILS = {
   toit: { pos: [4.3, 2.75, 4.5], cible: [-0.2, 1.35, 0] },
   snorkel: { pos: [3.4, 1.9, 3.4], cible: [0.7, 1.25, 0.4] },
   sieges: { pos: [0.55, 3.0, 1.75], cible: [-0.25, 0.95, 0], sansToit: true },
+  sieges_large: { pos: [4.0, 3.2, 4.4], cible: [0, 0.9, 0], sansToit: true },
+};
+// Bouton « Dézoomer » : montre le 4x4 entier et reste dézoomé tant qu'on est dans la même partie ; « Zoomer » y revient
+let dezoome = null;   // la vue rapprochée à retrouver
+const bZoom = document.getElementById('b-zoom');
+function majZoom() {
+  const proche = vueActive in DETAILS || vueActive === 'interieur';
+  bZoom.hidden = !dezoome && !proche;
+  bZoom.dataset.t = dezoome ? 'Zoomer' : 'Dézoomer'; bZoom.textContent = t(bZoom.dataset.t); bZoom.classList.toggle('plus', !!dezoome);
+}
+bZoom.onclick = () => {
+  if (dezoome) return allerVue(dezoome);
+  const v = vueActive; allerVue(v === 'sieges' ? 'sieges_large' : 'trois_quarts'); dezoome = v; majZoom();
 };
 // Intérieur vu d'en haut : le toit s'efface le temps de choisir (il revient dès qu'on regarde ailleurs, et sur la photo du devis)
 function cacherToit(oui) {
@@ -1487,7 +1510,7 @@ function montrerToit() {
 }
 function allerVue(id, lent = 1.5) {
   const v = DETAILS[id] ?? VUES[id];
-  controles.autoRotate = false; vueActive = id; cacherToit(!!v.sansToit);
+  controles.autoRotate = false; vueActive = id; dezoome = null; majZoom(); cacherToit(!!v.sansToit);
   if (v.sansToit ? !portesOuvertes : portesAuto) ouvrirPortes(!!v.sansToit, true);   // ouvertes pour choisir l'intérieur, refermées ensuite
   const vers = new THREE.Vector3(...((garage.actif && VUES_GARAGE[id]) || v.pos));
   let cible = new THREE.Vector3(...(v.cible ?? CIBLE_EXT));
@@ -1621,7 +1644,7 @@ async function entrerGarage({ demarrage = false } = {}) {
   if (TACTILE) { const premiere = !garage.suite; await preparerMatieres(); if (premiere && demarre) setTimeout(garage.suite, 250); }
   garage.images = garage.duree = garage.fixe = 0; garage.repos = false; garage.actif = true; garage.libre = null; animCamera = null; document.body.classList.add('garage');
   [...zoneAmb.children].forEach(b => b.classList.toggle('actif', b.dataset.id === 'garage'));
-  limitesCamera(false); controles.autoRotate = false; vueActive = 'trois_quarts'; cacherToit(false); ouvrirPortes(false);
+  limitesCamera(false); controles.autoRotate = false; vueActive = 'trois_quarts'; dezoome = null; majZoom(); cacherToit(false); ouvrirPortes(false);
   if (ACCUEIL) poserAccueil();
   else {
     controles.target.set(...CIBLE_EXT); camera.position.set(6.1, 1.5, 5.9); taille();
@@ -1642,7 +1665,7 @@ async function quitterGarage() {
   for (const [m, e, sp] of a.mats) { m.envMapIntensity = e; m.specularIntensity = sp; }
   ombreSol.visible = contact.visible = true; garage.salle.visible = false; garage.actif = false; garage.libre = null; animCamera = null;
   document.body.classList.remove('garage');
-  vueActive = 'trois_quarts'; cacherToit(false); ouvrirPortes(false); limitesCamera(false); camera.position.set(...VUES.trois_quarts.pos); controles.target.set(...CIBLE_EXT); taille();
+  vueActive = 'trois_quarts'; dezoome = null; majZoom(); cacherToit(false); ouvrirPortes(false); limitesCamera(false); camera.position.set(...VUES.trois_quarts.pos); controles.target.set(...CIBLE_EXT); taille();
   rideau.classList.remove('ferme'); garage.enCours = false;
 }
 // Le 4x4 seul, en grand, sans le panneau des options
@@ -1657,7 +1680,7 @@ function cadrerAccueil(w, h) {
   camera.setViewOffset(W, H, (W - w) * c.px + (0.5 - c.cx) * W, (H - h) * c.py + (0.5 - c.cy) * H, w, h);
 }
 function poserAccueil() {
-  document.body.classList.add('accueil'); limitesCamera(false); etape = 0; vueActive = 'trois_quarts'; cacherToit(false); ouvrirPortes(false); construirePanneau(); zoneOptions.scrollTop = 0; controles.enableZoom = false; rendu.domElement.style.touchAction = 'pan-y';   // la molette et le doigt font défiler la page
+  document.body.classList.add('accueil'); limitesCamera(false); etape = 0; vueActive = 'trois_quarts'; dezoome = null; majZoom(); cacherToit(false); ouvrirPortes(false); construirePanneau(); zoneOptions.scrollTop = 0; controles.enableZoom = false; rendu.domElement.style.touchAction = 'pan-y';   // la molette et le doigt font défiler la page
   camera.position.set(...POSE_ACCUEIL.pos); controles.target.set(...POSE_ACCUEIL.cible); animCamera = null; garage.libre = null; taille();
 }
 if (ACCUEIL) window.immersion = {
