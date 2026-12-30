@@ -273,6 +273,23 @@
   .configuration button { background: none; border: 0; color: var(--pierre); font-size: 13px; text-decoration: underline; cursor: pointer; }
   .configuration img { width: 100%; max-width: 520px; border-radius: 3px; display: block; }
   .configuration pre { margin: 0; font: 400 13px/1.7 var(--fiche); white-space: pre-wrap; color: rgba(242, 239, 233, .85); max-height: 240px; overflow: auto; }
+  .rdv { grid-column: 1 / -1; border: 1px solid var(--filet); border-radius: 3px; background: var(--ardoise); }
+  .rdv > button { width: 100%; display: flex; align-items: center; gap: 18px; padding: 18px 20px; background: none; border: 0; text-align: left; cursor: pointer; }
+  .rdv > button svg { flex: none; color: var(--or); } .rdv > button svg:last-child { margin-left: auto; color: var(--pierre); transition: transform .25s; }
+  .rdv > button[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+  .rdv .titre-rdv { display: block; font: 500 13px/1.5 var(--fiche); letter-spacing: .1em; text-transform: uppercase; } .rdv .titre-rdv em { font-style: normal; color: var(--pierre); margin-left: 8px; }
+  .rdv .sous { display: block; font-size: 14px; line-height: 1.5; color: var(--pierre); }
+  .rdv .choisi { color: var(--or); }
+  .rdv .dedans { padding: 4px 20px 20px; display: flex; flex-direction: column; gap: 18px; }
+  .rdv .dedans[hidden], .rdv [hidden] { display: none; }
+  .rdv .jours { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .rdv .heures { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; max-height: 260px; overflow: auto; }
+  .rdv .case { min-height: 46px; padding: 8px 4px; border: 1px solid rgba(242, 239, 233, .2); border-radius: 3px; background: none; cursor: pointer; font-size: 15px; text-align: center; transition: border-color .2s, background .2s; }
+  .rdv .case:hover { border-color: var(--or); } .rdv .case[aria-pressed=true] { background: var(--ivoire); border-color: var(--ivoire); color: var(--nuit); }
+  .rdv .jours .case { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 10px 2px; font-size: 12px; line-height: 1.4; } .rdv .jours b { font: 400 26px/1.1 var(--titre); }
+  .rdv .info { font-size: 14px; color: var(--pierre); margin: 0; }
+  .rdv .renoncer { align-self: flex-start; background: none; border: 0; padding: 10px 0; color: var(--pierre); font-size: 14px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+  @media (max-width: 480px) { .rdv .jours { grid-template-columns: repeat(3, 1fr); } }
   .accord { grid-column: 1 / -1; display: flex; gap: 12px; align-items: flex-start; font: 400 14px/1.55 var(--texte); letter-spacing: 0; text-transform: none; color: var(--pierre); cursor: pointer; }
   .accord input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; accent-color: var(--or); padding: 0; }
   .envoi { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
@@ -711,11 +728,27 @@
           </select>
         </div>
         <div class="champ entier"><label for="message" data-i="f.message"></label><textarea id="message" name="message" data-i-ph="f.message.ph"></textarea></div>
+        <div class="rdv" id="rdv" hidden>
+          <button type="button" id="rdv-ouvrir" aria-expanded="false" aria-controls="rdv-dedans">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="1"/><path d="M3.5 10h17M8 2.8V7M16 2.8V7"/></svg>
+            <span><span class="titre-rdv"><span data-i="rdv.titre"></span><em data-i="rdv.option"></em></span><span class="sous" id="rdv-sous" aria-live="polite"></span></span>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>
+          </button>
+          <div class="dedans" id="rdv-dedans" hidden>
+            <div class="champ"><label for="rdv-fuseau" data-i="rdv.fuseau"></label><select id="rdv-fuseau"></select></div>
+            <div class="jours" id="rdv-jours"></div>
+            <div class="champ" id="rdv-autre" hidden><label for="rdv-date" data-i="rdv.date"></label><input type="date" id="rdv-date"></div>
+            <div class="heures" id="rdv-heures"></div>
+            <p class="info" id="rdv-info" role="status"></p>
+            <button type="button" class="renoncer" id="rdv-sans" data-i="rdv.sans"></button>
+          </div>
+        </div>
         <input type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
         <label class="accord" for="accord"><input type="checkbox" id="accord" name="accord" required><span data-i="f.accord"></span></label>
         <div class="envoi">
           <button class="bouton plein" type="submit"><span data-i="f.envoyer"></span><span class="fleche" aria-hidden="true">→</span></button>
           <p class="doux" id="erreur" hidden data-i="f.erreur"></p>
+          <p class="doux" id="rdv-erreur" hidden role="alert"></p>
           <p class="doux" id="echec" hidden role="alert"><span data-i="f.echec"></span> <a href="mailto:contact@cruiserheritage.com">contact@cruiserheritage.com</a></p>
           <p class="merci" id="merci" hidden data-i="f.merci" role="status"></p>
         </div>
@@ -996,6 +1029,20 @@ const TEXTES = {
   'f.v.autre': ['Autre', 'Other', 'Otro'],
   'f.message': ['Votre message', 'Your message', 'Su mensaje'],
   'f.message.ph': ['Teinte, usage prévu, délai souhaité…', 'Color, intended use, preferred timing…', 'Color, uso previsto, plazo deseado…'],
+  'rdv.titre': ['Réserver un appel', 'Schedule a call', 'Reservar una llamada'],
+  'rdv.option': ['facultatif', 'optional', 'opcional'],
+  'rdv.sous': ['15 minutes au téléphone pour parler de votre projet.', 'A 15-minute phone call to discuss your project.', '15 minutos por teléfono para hablar de su proyecto.'],
+  'rdv.fuseau': ['Votre fuseau horaire', 'Your time zone', 'Su zona horaria'],
+  'rdv.autre': ['Autre<br>date', 'Other<br>date', 'Otra<br>fecha'],
+  'rdv.date': ['Choisir une date', 'Pick a date', 'Elegir una fecha'],
+  'rdv.sans': ['Non merci, envoyer seulement ma demande', 'No thanks, just send my request', 'No, gracias, enviar solo mi solicitud'],
+  'rdv.charge': ['Recherche des créneaux disponibles…', 'Loading available times…', 'Buscando horarios disponibles…'],
+  'rdv.vide': ['Aucun créneau ce jour-là. Choisissez une autre date.', 'No times available that day. Please pick another date.', 'No hay horarios ese día. Elija otra fecha.'],
+  'rdv.panne': ['Le calendrier est momentanément indisponible. Indiquez vos disponibilités dans le message, nous vous rappellerons.', 'The calendar is temporarily unavailable. Tell us when you are free in the message and we will call you.', 'El calendario no está disponible en este momento. Indique su disponibilidad en el mensaje y le llamaremos.'],
+  'rdv.pris': ['Ce créneau vient d’être réservé. Choisissez-en un autre, puis renvoyez votre demande.', 'That time has just been booked. Please pick another one, then send your request again.', 'Ese horario acaba de reservarse. Elija otro y vuelva a enviar su solicitud.'],
+  'rdv.echec': ['L’appel n’a pas pu être réservé. Réessayez, ou choisissez « Non merci » pour envoyer seulement votre demande.', 'The call could not be booked. Try again, or choose “No thanks” to send your request only.', 'No se pudo reservar la llamada. Inténtelo de nuevo o elija «No, gracias» para enviar solo su solicitud.'],
+  'rdv.tel': ['Pour réserver un appel, indiquez votre numéro avec l’indicatif du pays, par exemple +33 6 12 34 56 78.', 'To schedule a call, enter your phone number with its country code, for example +1 212 555 0123.', 'Para reservar una llamada, indique su número con el prefijo del país, por ejemplo +34 612 34 56 78.'],
+  'rdv.suite': ['Nous vous appelons le {quand}.', 'We will call you on {quand}.', 'Le llamamos el {quand}.'],
   'f.accord': [
     'J’accepte que ces informations soient utilisées pour répondre à ma demande (<a href="mentions-legales.html#confidentialite" target="_blank">politique de confidentialité</a>).',
     'I agree that this information may be used to respond to my request (<a href="mentions-legales.html#confidentialite" target="_blank">privacy policy</a>).',
@@ -1093,7 +1140,7 @@ function appliquerLangue(l, memoriser) {
   for (const e of document.querySelectorAll('.vers-configurateur')) e.href = `configurateur.html?lang=${l}&devise=${devise}` + (e.dataset.preset ? '#' + e.dataset.preset : '');
   for (const b of document.querySelectorAll('.langues button[data-l]')) b.setAttribute('aria-pressed', b.dataset.l === l);
   for (const b of document.querySelectorAll('.langues button[data-d]')) b.setAttribute('aria-pressed', b.dataset.d === devise);
-  construireGalerie(); construireTeintes(); if (pret3D) { boite3D().langue(langue, devise); if (devisOuvert && devisEnCours) joindreDevis(boite3D().devis()); }
+  construireGalerie(); construireTeintes(); window.afficherRDV?.(); if (pret3D) { boite3D().langue(langue, devise); if (devisOuvert && devisEnCours) joindreDevis(boite3D().devis()); }
 }
 
 // ESSAI DES TEINTES : images du garage (images/garage-*.webp, faites avec le configurateur, film-garage.js n° 5)
@@ -1398,9 +1445,90 @@ async function envoyerAvecEmailJS(d) {
     await envoyer(EMAILJS.modeleClient, { ...commun, photo: '', to_email: d.email,
       image_vehicule: photoClient(config && lienDevis, modele), date: new Date().toLocaleDateString({ fr: 'fr-FR', en: 'en-US', es: 'es-ES' }[langue], { dateStyle: 'long' }),
       t_sujet: t('sujet'), t_titre: t('titre'), t_intro: t('intro').replace('{nom}', d['Prénom']), t_recap: t('recap'), t_vehicule: t('vehicule'),
-      t_total: t('total'), t_suite_titre: t('suite.titre'), t_suite1: t('suite1'), t_suite2: t('suite2'), t_suite3: t('suite3'),
+      t_total: t('total'), t_suite_titre: t('suite.titre'), t_suite1: t('suite1'), t_suite2: d.rdv ? tx('rdv.suite').replace('{quand}', d.rdv) : t('suite2'), t_suite3: t('suite3'),
       t_bouton: t('bouton'), t_mention: t('mention'), t_signature: t('signature'), t_pied: t('pied') });
   } catch (err) { console.warn('Confirmation client non envoyée :', err); }
+}
+// RENDEZ-VOUS TÉLÉPHONIQUE : calendrier du site, créneaux et réservations gérés par Cal.com (interface publique, aucune clé à cacher).
+// Jours, heures et durée se règlent dans Cal.com. Tant que `compte` est vide, le bloc reste invisible.
+const RDV = { compte: '', evenement: 'appel', api: 'https://api.cal.com/v2/' };
+const rdv = (() => {
+  const $ = id => document.getElementById('rdv-' + id), bloc = document.getElementById('rdv');
+  let fuseau = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris', creneaux = null, jour = '', autre = false, choix = '', etat = '', demande = 0, reserve = '', uid = '';
+  const locale = () => ({ fr: 'fr-FR', en: 'en-US', es: 'es-ES' })[langue];
+  const f = (d, o, tz = fuseau) => new Intl.DateTimeFormat(locale(), { timeZone: tz, ...o }).format(new Date(d));
+  const ville = tz => tz.split('/').pop().replace(/_/g, ' ');
+  const decalage = tz => new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'shortOffset' }).formatToParts(new Date()).find(x => x.type === 'timeZoneName').value;
+  const quand = () => `${f(choix, { weekday: 'long', day: 'numeric', month: 'long' })}, ${f(choix, { hour: 'numeric', minute: '2-digit' })} (${ville(fuseau)}, ${decalage(fuseau)})`;
+  const iso = (n = 0) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const bouton = (contenu, actif, clic) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'case'; b.innerHTML = contenu; b.setAttribute('aria-pressed', actif); b.onclick = clic; return b; };
+  function afficher() {
+    $('sous').textContent = choix ? quand() : tx('rdv.sous'); $('sous').classList.toggle('choisi', !!choix);
+    if (!creneaux) $('jours').replaceChildren();
+    else $('jours').replaceChildren(...Object.keys(creneaux).filter(j => creneaux[j].length && !creneaux[j].cherche).slice(0, 4).map(j => {   // midi UTC : jamais la veille ni le lendemain
+      const o = x => f(j + 'T12:00:00Z', x, 'UTC');
+      return bouton(`${o({ weekday: 'short' })}<b>${o({ day: 'numeric' })}</b>${o({ month: 'short' })}`, !autre && j === jour, () => { autre = false; jour = j; afficher(); });
+    }), bouton(tx('rdv.autre'), autre, () => { autre = true; jour = $('date').value; afficher(); $('date').focus(); }));
+    $('autre').hidden = !autre;
+    const heures = creneaux?.[jour] ?? [];
+    $('heures').replaceChildren(...heures.map(c => bouton(f(c.start, { hour: 'numeric', minute: '2-digit' }), c.start === choix, () => { choix = c.start === choix ? '' : c.start; document.getElementById('rdv-erreur').hidden = true; afficher(); })));
+    $('heures').hidden = !heures.length;
+    $('info').textContent = etat ? tx('rdv.' + etat) : jour && !heures.length ? tx('rdv.vide') : ''; $('info').hidden = !$('info').textContent;
+  }
+  async function charger(debut = iso(), fin = iso(14), cherche = false) {
+    const n = ++demande; etat = 'charge'; afficher();
+    try {
+      const r = await fetch(`${RDV.api}slots?${new URLSearchParams({ username: RDV.compte, eventTypeSlug: RDV.evenement, start: debut, end: fin, timeZone: fuseau })}`, { headers: { 'cal-api-version': '2024-09-04' } });
+      const j = await r.json(); if (!r.ok || j.status !== 'success') throw new Error(JSON.stringify(j.error ?? r.status));
+      if (n !== demande) return;
+      if (cherche) { const l = j.data[jour] ?? []; if (!creneaux?.[jour]?.length) { l.cherche = true; (creneaux ??= {})[jour] = l; } }
+      else { creneaux = j.data; if (!autre) jour = Object.keys(creneaux).find(k => creneaux[k].length) ?? ''; }
+      etat = !cherche && !jour && !autre ? 'vide' : '';
+    } catch (e) { if (n !== demande) return; console.warn('Créneaux indisponibles :', e); etat = 'panne'; }
+    afficher();
+  }
+  const ouvrir = oui => { $('ouvrir').setAttribute('aria-expanded', oui); $('dedans').hidden = !oui; if (oui && (!creneaux || etat === 'panne')) charger(); };
+  function vider() { choix = ''; reserve = ''; uid = ''; creneaux = null; jour = ''; autre = false; etat = ''; $('date').value = ''; $('fuseau').value = fuseau; ouvrir(false); afficher(); }
+  $('ouvrir').onclick = () => ouvrir($('dedans').hidden);
+  $('sans').onclick = () => { choix = ''; document.getElementById('rdv-erreur').hidden = true; ouvrir(false); afficher(); $('ouvrir').focus(); };
+  $('date').min = iso(); $('date').max = iso(60);
+  $('date').onchange = () => { jour = $('date').value; if (jour) charger(jour, new Date(Date.parse(jour) + 864e5).toISOString().slice(0, 10), true); };
+  const tous = Intl.supportedValuesOf?.('timeZone') ?? []; if (!tous.includes(fuseau)) tous.unshift(fuseau);
+  $('fuseau').replaceChildren(...tous.map(z => new Option(z.replace(/_/g, ' ').replace(/\//g, ' / '), z, z === fuseau, z === fuseau)));
+  $('fuseau').onchange = () => { fuseau = $('fuseau').value; creneaux = null; autre = false; jour = ''; $('date').value = ''; charger(); };   // le créneau choisi reste le même instant, affiché dans le nouveau fuseau
+  bloc.hidden = !RDV.compte || CONFIGURATEUR_SUPERPOSE; window.afficherRDV = afficher; afficher();
+  const telephone = t => t.replace(/\(0\)/g, '').replace(/[^\d+]/g, '').replace(/^00/, '+');
+  return {
+    vider, pourCRM: () => ({ debut: new Date(choix).toISOString(), fuseau, uid }), get choisi() { return !!choix && !bloc.hidden; }, quand,
+    telephoneValide: t => /^\+[1-9]\d{7,14}$/.test(telephone(t)),
+    pourNous: () => `Appel réservé : ${new Date(choix).toLocaleString('fr-FR', { timeZone: 'Etc/GMT+5', dateStyle: 'full', timeStyle: 'short' })} (notre heure). Chez le client : ${new Date(choix).toLocaleString('fr-FR', { timeZone: fuseau, weekday: 'long', hour: '2-digit', minute: '2-digit' })} (${fuseau}).`,
+    async reserver(d) {   // déjà réservé lors d'un essai précédent (e-mail en échec) : on ne réserve pas deux fois
+      if (reserve === choix) return;
+      const tel = telephone(d['Téléphone']);
+      const r = await fetch(RDV.api + 'bookings', { method: 'POST', headers: { 'Content-Type': 'application/json', 'cal-api-version': '2026-02-25' },
+        body: JSON.stringify({ username: RDV.compte, eventTypeSlug: RDV.evenement, start: new Date(choix).toISOString(),
+          attendee: { name: d['Nom'], email: d.email, timeZone: fuseau, phoneNumber: tel, language: langue }, location: { type: 'attendeePhone', phone: tel },
+          metadata: { vehicule: d['Véhicule'].slice(0, 200), pays: d['Pays'].slice(0, 100), ...(lienDevis && lienDevis.length <= 500 ? { configuration: lienDevis } : {}) } }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.status !== 'success') { const texte = JSON.stringify(j.error ?? r.status); console.warn('Réservation refusée :', texte);
+        const pris = /already|not available|no_available|slot/i.test(texte); if (pris) { choix = ''; creneaux = null; autre = false; ouvrir(true); }
+        throw Object.assign(new Error(texte), { rdv: pris ? 'pris' : 'echec' }); }
+      reserve = choix; uid = j.data?.uid || '';
+    },
+  };
+})();
+// CRM : chaque demande y est aussi déposée, en plus des e-mails (champs : voir LIAISON.md). Envoi en arrière-plan :
+// le client n'attend pas et ne voit jamais d'erreur. L'adresse n'accepte que cruiserheritage.com (refus 403 normal ailleurs).
+const CRM = { adresse: 'https://cruiser-heritage-reception.cruiser-heritage-crm.workers.dev/demande', delai: 8000, contenu: '', cle: '' };
+function deposerCRM(d) {
+  try {
+    const contenu = JSON.stringify(d);
+    if (contenu !== CRM.contenu) { CRM.contenu = contenu; CRM.cle = crypto.randomUUID(); }   // même demande renvoyée après un échec : même clé, pas de doublon
+    const arret = new AbortController(), minuterie = setTimeout(() => arret.abort(), CRM.delai);
+    fetch(CRM.adresse, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cle: CRM.cle, ...d }), keepalive: true, signal: arret.signal })
+      .then(r => { if (!r.ok) throw new Error(r.status); })
+      .catch(err => console.warn('Demande non déposée dans le CRM :', err)).finally(() => clearTimeout(minuterie));
+  } catch (err) { console.warn('Demande non déposée dans le CRM :', err); }
 }
 const ENVOI_DEVIS = 'https://formsubmit.co/ajax/' + ADRESSE_DEVIS;
 const ENVOI_ACTIF = !CONFIGURATEUR_SUPERPOSE;
@@ -1416,7 +1544,11 @@ formulaire.addEventListener('submit', async e => {
     champ.closest('.champ')?.classList.toggle('invalide', !valide);
   document.getElementById('erreur').hidden = !!ok;
   document.getElementById('echec').hidden = true;
+  const erreurRDV = document.getElementById('rdv-erreur'); erreurRDV.hidden = true;
   if (!ok) return;
+  if (rdv.choisi && !rdv.telephoneValide(formulaire.telephone.value)) {   // un appel réservé exige un numéro que l'on peut composer de l'étranger
+    formulaire.telephone.closest('.champ').classList.add('invalide'); erreurRDV.textContent = tx('rdv.tel'); erreurRDV.hidden = false; formulaire.telephone.focus(); return;
+  }
   if (formulaire._honey.value) return;   // champ invisible rempli : robot
   if (!ENVOI_ACTIF) { const m = document.getElementById('merci'); m.dataset.i = 'f.merci.demo'; m.textContent = tx('f.merci.demo'); m.hidden = false; return; }
   const bouton = formulaire.querySelector('button[type=submit]');
@@ -1444,18 +1576,30 @@ formulaire.addEventListener('submit', async e => {
     'Configuration': formulaire.configuration.value.trim() || '—',
     'Langue du site': `${langue.toUpperCase()} · ${devise.toUpperCase()}`,
   };
+  const pourCRM = {
+    prenom: donnees['Prénom'], nom: formulaire.nom.value.trim(), email: donnees.email, telephone: donnees['Téléphone'], pays: formulaire.pays.value.trim(),
+    langue, devise, vehicule: donnees['Véhicule'], message: formulaire.message.value.trim(), configuration: formulaire.configuration.value.trim(),
+    lien_configuration: formulaire.configuration.value.trim() ? lienDevis : '', _honey: formulaire._honey.value,
+  };
   try {
+    if (rdv.choisi) {
+      await rdv.reserver(donnees);
+      pourCRM.rdv = rdv.pourCRM();
+      donnees.rdv = rdv.quand(); donnees['Message'] = `${rdv.pourNous()} ${donnees['Message'] === '—' ? '' : '— ' + donnees['Message']}`.trim();
+    }
+    deposerCRM(pourCRM);   // avant l'e-mail : la demande est gardée même si l'e-mail échoue
     if (EMAILJS.cle) await envoyerAvecEmailJS(donnees);
     else {
       const r = await fetch(ENVOI_DEVIS, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(donnees) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || String(j.success) !== 'true') throw new Error(j.message || r.status);
     }
-    document.getElementById('merci').hidden = false;
-    formulaire.reset(); garderDevis(null);
+    const merci = document.getElementById('merci'); merci.textContent = tx('f.merci') + (donnees.rdv ? ' ' + tx('rdv.suite').replace('{quand}', donnees.rdv) : ''); merci.hidden = false;
+    formulaire.reset(); rdv.vider(); garderDevis(null); CRM.contenu = '';
   } catch (err) {
     console.warn('Envoi du devis impossible :', err);
-    document.getElementById('echec').hidden = false;
+    if (err.rdv) { erreurRDV.textContent = tx('rdv.' + err.rdv); erreurRDV.hidden = false; }
+    else document.getElementById('echec').hidden = false;
   } finally {
     bouton.disabled = false; bouton.innerHTML = texteBouton;
   }
