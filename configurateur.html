@@ -367,7 +367,7 @@ const CATALOGUE = {
     { id: 'blanc', nom: 'Blanc', hex: '#e9e7e0', prix: 0 },
     { id: 'noir', nom: 'Noir mat', hex: '#1a1a1a', prix: 350 },
     { id: 'chrome', nom: 'Chrome', hex: '#d8d8d8', prix: 900, metal: true },
-    { id: 'assorti', nom: 'Couleur carrosserie', hex: null, prix: 0 },   // 30/12/2026, demande de le propriétaire ; prix à confirmer
+    { id: 'assorti', nom: 'Couleur carrosserie', hex: null, prix: 0 },   // 30/12/2026, demande de le propriétaire ; inclus, prix confirmé
   ]},
   pneus: { titre: 'Pneus', type: 'liste', choix: [
     { id: 'standard', nom: 'Pneus standard', prix: 0 },
@@ -716,14 +716,34 @@ controles.maxPolarAngle = Math.PI * 0.49;
 controles.enablePan = false;
 controles.autoRotate = true;
 controles.autoRotateSpeed = 0.6;
+// Vue rapprochée : en s'éloignant (molette, deux doigts), le regard glisse du détail vers le milieu du 4x4, et inversement
+let zoomLibre = null;
+const MILIEU = new THREE.Vector3(0, 1.05, 0), glisse = new THREE.Vector3();
+function suivreZoom() {
+  if (!zoomLibre || animCamera) return;
+  const w = THREE.MathUtils.smoothstep(camera.position.distanceTo(controles.target), zoomLibre.d, Math.max(5.5, zoomLibre.d + 1.5));
+  glisse.lerpVectors(zoomLibre.cible, MILIEU, w).sub(controles.target); controles.target.add(glisse); camera.position.add(glisse);
+  const loin = w > 0.5 ? vueActive : null; if (loin !== dezoome) { dezoome = loin; majZoom(); }
+}
+// Sous le plafond du garage : plus on s'éloigne, plus l'appareil photo redescend, au lieu de buter
+function sousPlafond() {
+  controles.minPolarAngle = garage.actif && !animCamera && controles.enableZoom ? Math.acos(THREE.MathUtils.clamp((SALLE.h - 0.45 - controles.target.y) / camera.position.distanceTo(controles.target), 0, 1)) : 0;
+}
 function limitesCamera(interieur, detail) {
-  controles.minDistance = interieur ? 0.25 : detail ? 1.6 : 4;
-  controles.maxDistance = interieur ? 0.25 : 12;
+  controles.minDistance = interieur ? 0.25 : detail ? 1.6 : 2.6;
+  controles.maxDistance = interieur ? 0.25 : garage.actif ? 9 : 12;
+  zoomLibre = detail ? { cible: controles.target.clone(), d: camera.position.distanceTo(controles.target) } : null;
   controles.maxPolarAngle = interieur ? Math.PI * 0.9 : Math.PI * 0.49;
   controles.rotateSpeed = interieur ? -0.45 : 1;
   controles.enableZoom = !interieur;
 }
-controles.addEventListener('start', () => { controles.autoRotate = false; animCamera = null; });
+controles.addEventListener('start', () => { controles.autoRotate = false; const a = animCamera; if (a?.interieur) return; animCamera = null; if (a) limitesCamera(false, a.detail); });
+// Assis à l'intérieur, on ne peut que tourner la tête : la molette ou deux doigts qui se rapprochent font ressortir
+let ecartDoigts = 0;
+const sortir = () => { if (vueActive === 'interieur' && !animCamera) bZoom.click(); }, ecartEntre = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+rendu.domElement.addEventListener('wheel', e => { if (e.deltaY > 0) sortir(); }, { passive: true });
+rendu.domElement.addEventListener('touchstart', e => { ecartDoigts = e.touches.length === 2 ? ecartEntre(e) : 0; }, { passive: true });
+rendu.domElement.addEventListener('touchmove', e => { if (ecartDoigts && e.touches.length === 2 && ecartEntre(e) < ecartDoigts * 0.85) { ecartDoigts = 0; sortir(); } }, { passive: true });
 
 const soleil = new THREE.DirectionalLight(0xffffff, 2.2);
 soleil.position.set(4, 8, 3);
@@ -1118,8 +1138,13 @@ function separerPortes() {
       const x = new THREE.Mesh(g, o.material); x.castShadow = x.receiveShadow = true; x.applyMatrix4(m); cotes[n].pieces.push(x); });
   }
   if (cotes.some(c => c.boite.isEmpty())) return;
-  for (const c of cotes) { const b = c.boite;
-    c.pivot.position.set(b.max.x, 0, c.cote > 0 ? b.max.z : b.min.z); vehicule.add(c.pivot);
+  // l'axe passe au milieu des tubes de charnière : la partie peinte la plus en avant de chaque porte (tube de 2 cm de diamètre)
+  const tubes = cotes.map(() => new THREE.Box3());
+  for (const o of pieces) { if ([].concat(o.material)[0] !== materiaux.Carrosserie) continue;
+    const P = o.geometry.attributes.position, m = inverse.clone().multiply(o.matrixWorld);
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); const n = v.z > 0 ? 0 : 1; if (v.x > cotes[n].boite.max.x - 0.012) tubes[n].expandByPoint(v); } }
+  for (const [n, c] of cotes.entries()) { const b = tubes[n];
+    c.pivot.position.set(b.max.x - 0.01, 0, (b.min.z + b.max.z) / 2); vehicule.add(c.pivot);
     for (const x of c.pieces) { x.position.sub(c.pivot.position); c.pivot.add(x); } }
   bloc.removeFromParent(); portes = cotes;
   for (const c of portes) c.t = portesOuvertes ? 1 : 0; tournerPortes(0);
@@ -1510,7 +1535,7 @@ function montrerToit() {
 }
 function allerVue(id, lent = 1.5) {
   const v = DETAILS[id] ?? VUES[id];
-  controles.autoRotate = false; vueActive = id; dezoome = null; majZoom(); cacherToit(!!v.sansToit);
+  controles.autoRotate = false; vueActive = id; dezoome = null; zoomLibre = null; majZoom(); cacherToit(!!v.sansToit);
   if (v.sansToit ? !portesOuvertes : portesAuto) ouvrirPortes(!!v.sansToit, true);   // ouvertes pour choisir l'intérieur, refermées ensuite
   const vers = new THREE.Vector3(...((garage.actif && VUES_GARAGE[id]) || v.pos));
   let cible = new THREE.Vector3(...(v.cible ?? CIBLE_EXT));
@@ -1518,7 +1543,7 @@ function allerVue(id, lent = 1.5) {
   if ((v.interieur || id in DETAILS) && modeleCharge === 'fj43') { vers.x += 0.1875; cible.x += 0.1875; }
   // à l'intérieur, la cible est juste devant les yeux : tourner la souris = tourner la tête
   if (v.interieur) cible = vers.clone().add(cible.sub(vers).normalize().multiplyScalar(0.25));
-  controles.minDistance = 0.05; controles.maxDistance = 12; controles.maxPolarAngle = Math.PI * 0.9;
+  controles.minDistance = 0.05; controles.maxDistance = 12; controles.maxPolarAngle = Math.PI * 0.9; controles.enableZoom = false;   // l'élan de la molette ne coupe pas le mouvement (rétabli à l'arrivée)
   const de = camera.position.clone(), dedans = p => Math.hypot(p.x, p.z) < 1.6;
   animCamera = { de, vers, cibleDe: controles.target.clone(), cibleVers: cible, t: 0, lent, interieur: !!v.interieur, detail: id in DETAILS,
     tourne: !dedans(de) && !dedans(vers) };   // d'une vue extérieure à l'autre : on tourne autour du 4x4 au lieu de le traverser
@@ -1625,7 +1650,7 @@ function resterDansLaSalle() {
 }
 const attendre = ms => new Promise(ok => setTimeout(ok, ms));
 const ACCUEIL = new URLSearchParams(location.search).has('accueil');   // affiché dans la page d'accueil du site
-async function entrerGarage({ demarrage = false } = {}) {
+async function entrerGarage({ demarrage = false, accueil = demarrage } = {}) {   // accueil : décor derrière la page d'accueil, sans les options
   if (garage.actif || garage.enCours || !vehicule) return;
   garage.enCours = true;
   const rideau = document.getElementById('rideau'); if (!demarrage) rideau.classList.add('ferme');
@@ -1645,7 +1670,7 @@ async function entrerGarage({ demarrage = false } = {}) {
   garage.images = garage.duree = garage.fixe = 0; garage.repos = false; garage.actif = true; garage.libre = null; animCamera = null; document.body.classList.add('garage');
   [...zoneAmb.children].forEach(b => b.classList.toggle('actif', b.dataset.id === 'garage'));
   limitesCamera(false); controles.autoRotate = false; vueActive = 'trois_quarts'; dezoome = null; majZoom(); cacherToit(false); ouvrirPortes(false);
-  if (ACCUEIL) poserAccueil();
+  if (ACCUEIL && accueil) poserAccueil();
   else {
     controles.target.set(...CIBLE_EXT); camera.position.set(6.1, 1.5, 5.9); taille();
     animCamera = { de: camera.position.clone(), vers: new THREE.Vector3(...VUES_GARAGE.trois_quarts), cibleDe: controles.target.clone(), cibleVers: new THREE.Vector3(0, 1.12, 0), t: 0, lent: 2.6, interieur: false };
@@ -1690,7 +1715,7 @@ if (ACCUEIL) window.immersion = {
   devis() { return memoriserDevis(suiviDevis); },
   ouvrir() { suiviDevis = true; memoriserDevis(); if (!garage.actif) return; document.body.classList.remove('accueil'); rendu.domElement.style.touchAction = 'none'; limitesCamera(false); camera.clearViewOffset(); taille();
     animCamera = { de: camera.position.clone(), vers: new THREE.Vector3(...VUES_GARAGE.trois_quarts), cibleDe: controles.target.clone(), cibleVers: new THREE.Vector3(0, 1.12, 0), t: 0, lent: 1.4, interieur: false }; reveiller(); },
-  fermer() { pleinEcran(false); document.getElementById('fenetre').classList.remove('ouverte'); const d = memoriserDevis(true); suiviDevis = false; if (garage.actif) { poserAccueil(); reveiller(); } else entrerGarage(); return d; },
+  fermer() { pleinEcran(false); document.getElementById('fenetre').classList.remove('ouverte'); const d = memoriserDevis(true); suiviDevis = false; if (garage.actif) { poserAccueil(); reveiller(); } else entrerGarage({ accueil: true }); return d; },
 };
 const GARAGE_EXPO = 2;
 const VUES_GARAGE = { trois_quarts: [5.3, 1.45, 5.0], profil: [0, 2.35, 6.75], avant: [6.7, 1.5, 0.9] };   // cadrages propres à la salle (le logo reste visible)
@@ -1852,9 +1877,12 @@ rendu.setAnimationLoop(() => {
     garage.images++; garage.duree += dt;
     if (garage.images === 45) { if (garage.duree / 45 > (TACTILE ? 0.04 : 0.031) && garage.finesse > (TACTILE ? 0.62 : 0.8)) { garage.finesse *= 0.85; taille(); } else if (garage.duree / 45 > 0.049 && !ACCUEIL) garage.lent = (garage.lent ?? 0) + 1; if (garage.lent === 3) { garage.lent = 4; choisirAmbiance('studio'); } garage.images = garage.duree = 0; }
   }
-  if (garage.actif && garage.libre && !animCamera) camera.position.copy(garage.libre);
-  controles.update();
-  if (garage.actif) { garage.libre = (garage.libre ?? new THREE.Vector3()).copy(camera.position); resterDansLaSalle(); }
+  if (garage.actif && garage.libre && !animCamera) {   // retenu par un mur : on se souvient de la distance voulue, sauf si le client vient de zoomer
+    const c = controles.target, avant = garage.pose.distanceTo(c), d = camera.position.distanceTo(c), voulue = garage.libre.distanceTo(c);
+    if (Math.abs(d / avant - 1) < 1e-4) camera.position.sub(c).setLength(voulue).add(c);
+  }
+  sousPlafond(); controles.update(); suivreZoom();
+  if (garage.actif) { garage.libre = (garage.libre ?? new THREE.Vector3()).copy(camera.position); resterDansLaSalle(); (garage.pose ??= new THREE.Vector3()).copy(camera.position); }
   // image immobile : une dernière image en finesse maximale, puis plus aucun calcul tant que rien ne bouge (batterie)
   if (garage.actif) {
     const cle = camera.position.toArray().concat(camera.quaternion.toArray()).map(v => v.toFixed(3)).join() + rendu.domElement.clientWidth;
