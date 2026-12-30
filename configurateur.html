@@ -55,8 +55,8 @@
   .etapes button { flex: 1 1 auto; min-height: 44px; padding: 0 4px; font-size: 12px; color: var(--doux); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .2s, border-color .2s; white-space: nowrap; }
   .etapes button:hover { color: var(--texte); }
   .etapes button.actif { color: var(--texte); border-color: var(--accent); font-weight: 600; }
-  .suivant { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; margin-top: 22px; padding: 0 16px; border-radius: 12px; background: rgba(255,255,255,.06); font-size: 14px; font-weight: 600; transition: .2s; }
-  .suivant:hover { background: rgba(255,255,255,.12); }
+  .partie:first-child .groupe:first-child { padding-top: 0; }
+  .partie h3 { font: 500 26px/1.1 'Cormorant Garamond', serif; padding-top: 26px; }
   .options { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 26px 30px 20px; scrollbar-width: thin; scrollbar-color: #333 transparent; }
   .groupe { padding: 22px 0; border-bottom: 1px solid var(--ligne); }
   .groupe:first-child { padding-top: 0; }
@@ -163,6 +163,7 @@
     #source { bottom: calc(52vh + 60px); left: 16px; }
     .barre-vues { left: 50%; bottom: calc(52vh + 12px); }
     .barre-vues button { padding: 7px 10px; font-size: 11px; }
+    #b-rotation { font-size: 0; } #b-rotation::before { content: '⟳'; font-size: 14px; }   /* place pour « Portes » */
     aside { top: auto; height: 52vh; width: 100%; border-left: 0; border-top: 1px solid var(--ligne); }
     .options { padding: 16px 16px 10px; }
     .groupe { padding: 16px 0; } .groupe h2 { margin-bottom: 10px; }
@@ -514,6 +515,7 @@ const TRAD = {
   'Arrière': ['Rear', 'Trasera'],
   'Dessus': ['Top', 'Superior'],
   'Intérieur': ['Interior', 'Interior'],
+  'Portes': ['Doors', 'Puertas'],
   '⟳ Rotation': ['⟳ Rotate', '⟳ Rotación'],
   '⤢ Plein écran': ['⤢ Full screen', '⤢ Pantalla completa'],
   'Plein écran indisponible ici': ['Full screen is not available here', 'Pantalla completa no disponible aquí'],
@@ -530,8 +532,6 @@ const TRAD = {
   'Mécanique et protection': ['Mechanics and protection', 'Mecánica y protección'],
   'Éclairage': ['Lighting', 'Iluminación'],
   'Toit retiré pour voir l’intérieur': ['Roof removed to show the interior', 'Techo retirado para ver el interior'],
-  'Suivant': ['Next', 'Siguiente'],
-  'Voir mon récapitulatif': ['See my summary', 'Ver mi resumen'],
   // titres des groupes
   'Moteur': ['Engine', 'Motor'],
   'Modèle': ['Model', 'Modelo'],
@@ -1094,8 +1094,44 @@ async function preparerMatieres() {
     await delai(reflet); garage.reflet = true; reveiller();
   };
 }
+// PORTES AVANT : une seule pièce dans le modèle, séparée ici en deux (gauche / droite), chacune tournant sur ses charnières
+let portes = [], portesOuvertes = false, portesAuto = false;
+function separerPortes() {
+  portes = []; const bloc = vehicule.getObjectByName('Front_Doors') ?? vehicule.getObjectByName('Front Doors'); if (!bloc) return;
+  vehicule.updateMatrixWorld(true);
+  const inverse = vehicule.matrixWorld.clone().invert(), v = new THREE.Vector3(), pieces = []; bloc.traverse(o => { if (o.isMesh) pieces.push(o); });
+  const cotes = [1, -1].map(cote => ({ cote, pivot: new THREE.Group(), boite: new THREE.Box3(), pieces: [], t: 0 }));
+  for (const o of pieces) {
+    const G = o.geometry, P = G.attributes.position, m = inverse.clone().multiply(o.matrixWorld), z = new Float32Array(P.count), peinture = [].concat(o.material)[0] === materiaux.Carrosserie;
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); z[i] = v.z; if (peinture) cotes[v.z > 0 ? 0 : 1].boite.expandByPoint(v); }
+    const I = G.index.array, listes = [[], []];
+    for (let i = 0; i < I.length; i += 3) listes[z[I[i]] > 0 ? 0 : 1].push(I[i], I[i + 1], I[i + 2]);
+    listes.forEach((l, n) => { if (!l.length) return; const g = new THREE.BufferGeometry(); for (const [a, x] of Object.entries(G.attributes)) g.setAttribute(a, x); g.setIndex(l);
+      const x = new THREE.Mesh(g, o.material); x.castShadow = x.receiveShadow = true; x.applyMatrix4(m); cotes[n].pieces.push(x); });
+  }
+  if (cotes.some(c => c.boite.isEmpty())) return;
+  for (const c of cotes) { const b = c.boite;
+    c.pivot.position.set(b.max.x, 0, c.cote > 0 ? b.max.z : b.min.z); vehicule.add(c.pivot);
+    for (const x of c.pieces) { x.position.sub(c.pivot.position); c.pivot.add(x); } }
+  bloc.removeFromParent(); portes = cotes;
+  for (const c of portes) c.t = portesOuvertes ? 1 : 0; tournerPortes(0);
+}
+function tournerPortes(dt) {
+  let bouge = false;
+  for (const p of portes) {
+    const but = portesOuvertes ? 1 : 0; if (dt && p.t === but) continue;
+    p.t = but > p.t ? Math.min(but, p.t + dt / 1.1) : Math.max(but, p.t - dt / 0.9); bouge = true;
+    const max = p.cote > 0 && etat.toit_type === 'les_deux' ? 0.6 : 1.1;   // moins ouverte à côté du hard top posé au sol
+    p.pivot.rotation.y = p.cote * max * p.t * p.t * (3 - 2 * p.t);
+  }
+  return bouge;
+}
+function ouvrirPortes(oui, auto = false) {
+  portesOuvertes = oui; portesAuto = auto && oui; reveiller();
+  const b = document.getElementById('b-portes'); b.classList.toggle('actif', oui); b.setAttribute('aria-pressed', oui);
+}
 function regrouper() {
-  const mobiles = new Set([vehicule, ...Object.values(options), ...Object.values(variantes).flatMap(v => Object.values(v).flat())]), lots = new Map(), nm = new THREE.Matrix3();
+  const mobiles = new Set([vehicule, ...portes.map(p => p.pivot), ...Object.values(options), ...Object.values(variantes).flatMap(v => Object.values(v).flat())]), lots = new Map(), nm = new THREE.Matrix3();
   vehicule.updateMatrixWorld(true);
   vehicule.traverse(o => {
     if (!o.isMesh || Array.isArray(o.material) || o.material.transparent || o.children.length) return;
@@ -1165,6 +1201,7 @@ function installer(objet, source) {
     for (const [cle, pre] of Object.entries(PREFIXES_VARIANTES))
       if (o.name?.startsWith(pre)) { const id = o.name.slice(pre.length).split('__')[0]; (variantes[cle][id] ??= []).push(o); }
   });
+  separerPortes();
   if (TACTILE && source === '') { unifierMatieres(); regrouper(); }
   vehiculeCharge = true;
   for (const id of [...etat.accessoires]) if (!options[id]) etat.accessoires.delete(id);
@@ -1305,12 +1342,29 @@ const VUE_DE = { toit_type: 'toit', toit: 'toit', bache: 'toit', calandre: 'deva
   galerie: 'toit', treuil: 'devant', manilles: 'devant', antibrouillards: 'devant', longue_portee: 'devant', feux_led: 'devant', phares_led: 'devant',
   snorkel: 'snorkel', roue_secours: 'arriere', ome: 'roues', console: 'interieur' };
 let etape = 0;
-function choisirEtape(i) {
-  etape = i; construirePanneau(); document.getElementById('options').scrollTop = 0;
-  allerVue(ETAPES[i].vue);
+// Toutes les options sont à la suite ; les titres du haut sont des raccourcis, et la caméra suit la partie affichée
+const zoneOptions = document.getElementById('options');
+let raccourci = 0, pauseDefilement = 0;
+const partie = i => zoneOptions.querySelector(`.partie[data-i="${i}"]`);
+function marquerEtape(i) {
+  etape = i;
+  [...document.getElementById('etapes').children].forEach((b, n) => { b.classList.toggle('actif', n === i); n === i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'); });
 }
-function suivreOption(cle, id) {   // on ne bouge que si on regarde ailleurs : le client garde l'angle qu'il a choisi
-  const v = VUE_DE[id] ?? VUE_DE[cle] ?? (CASES.includes(cle) ? null : ETAPES[etape].vue);
+function choisirEtape(i) {
+  marquerEtape(i); raccourci = performance.now() + 900;
+  zoneOptions.scrollTo({ top: i ? partie(i).offsetTop - zoneOptions.offsetTop : 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  if (ETAPES[i].vue !== vueActive) allerVue(ETAPES[i].vue);
+}
+zoneOptions.addEventListener('scroll', () => {
+  if (performance.now() < raccourci) return;   // défilement lancé par un raccourci
+  const repere = zoneOptions.scrollTop + zoneOptions.clientHeight * 0.4;
+  let i = 0; while (i + 1 < ETAPES.length && partie(i + 1).offsetTop - zoneOptions.offsetTop <= repere) i++;
+  if (i === etape) return;
+  marquerEtape(i); clearTimeout(pauseDefilement);
+  pauseDefilement = setTimeout(() => { if (ETAPES[etape].vue !== vueActive) allerVue(ETAPES[etape].vue); }, 220);   // on attend que le client s'arrête
+}, { passive: true });
+function suivreOption(cle, id, i) {   // on ne bouge que si on regarde ailleurs : le client garde l'angle qu'il a choisi
+  const v = VUE_DE[id] ?? VUE_DE[cle] ?? (CASES.includes(cle) ? null : ETAPES[i].vue);
   if (v && v !== vueActive) allerVue(v);
 }
 function construirePanneau() {
@@ -1321,8 +1375,10 @@ function construirePanneau() {
     b.onclick = () => choisirEtape(i); return b;
   }));
   zone.innerHTML = '';
-  for (const s of ETAPES[etape].sections) {
-    if (s.photos) { zone.appendChild(galerie()); continue; }
+  ETAPES.forEach((e, i) => {
+   const div = document.createElement('div'); div.className = 'partie'; div.dataset.i = i; if (i) div.innerHTML = `<h3>${t(e.nom)}</h3>`; zone.appendChild(div);
+   for (const s of e.sections) {
+    if (s.photos) { div.appendChild(galerie()); continue; }
     const g = CATALOGUE[s.cle];
     if (g.si && !g.si(etat)) continue;
     const offre = [s, s.plus].filter(Boolean).flatMap(x => choixDispo(x.cle).filter(c => !x.ids || x.ids.includes(c.id)).map(c => [x.cle, c]));
@@ -1349,18 +1405,14 @@ function construirePanneau() {
       b.onclick = () => {
         if (cases) etat[cle].has(c.id) ? etat[cle].delete(c.id) : etat[cle].add(c.id);
         else etat[cle] = c.id;
-        appliquer(); construirePanneau(); suivreOption(cle, c.id);
+        appliquer(); construirePanneau(); suivreOption(cle, c.id, i);
       };
       liste.appendChild(b);
     }
     bloc.appendChild(liste);
-    zone.appendChild(bloc);
-  }
-  const suite = ETAPES[etape + 1], b = document.createElement('button');
-  b.className = 'suivant';
-  b.innerHTML = `<span>${suite ? t('Suivant') + (langue === 'fr' ? ' : ' : ': ') + t(suite.nom) : t('Voir mon récapitulatif')}</span><span aria-hidden="true">→</span>`;
-  b.onclick = () => suite ? choisirEtape(etape + 1) : document.getElementById('devis').click();
-  zone.appendChild(b);
+    div.appendChild(bloc);
+   }
+  });
   zone.scrollTop = defile;
 }
 // Photos d'intérieurs réalisés (fournies par le propriétaire) : vignettes + agrandissement
@@ -1436,6 +1488,7 @@ function montrerToit() {
 function allerVue(id, lent = 1.5) {
   const v = DETAILS[id] ?? VUES[id];
   controles.autoRotate = false; vueActive = id; cacherToit(!!v.sansToit);
+  if (v.sansToit ? !portesOuvertes : portesAuto) ouvrirPortes(!!v.sansToit, true);   // ouvertes pour choisir l'intérieur, refermées ensuite
   const vers = new THREE.Vector3(...((garage.actif && VUES_GARAGE[id]) || v.pos));
   let cible = new THREE.Vector3(...(v.cible ?? CIBLE_EXT));
   // FJ43 : 375 mm plus long à l'arrière, recentré → l'habitacle est 18,75 cm plus en avant que sur le FJ40
@@ -1446,7 +1499,7 @@ function allerVue(id, lent = 1.5) {
   const de = camera.position.clone(), dedans = p => Math.hypot(p.x, p.z) < 1.6;
   animCamera = { de, vers, cibleDe: controles.target.clone(), cibleVers: cible, t: 0, lent, interieur: !!v.interieur, detail: id in DETAILS,
     tourne: !dedans(de) && !dedans(vers) };   // d'une vue extérieure à l'autre : on tourne autour du 4x4 au lieu de le traverser
-  [...zoneVues.children].forEach(x => x.classList.toggle('actif', x.dataset.vue === id));
+  [...zoneVues.children].filter(x => x.dataset.vue).forEach(x => x.classList.toggle('actif', x.dataset.vue === id));
 }
 for (const [id, v] of Object.entries(VUES)) {
   const b = document.createElement('button'); b.textContent = t(v.nom); b.dataset.t = v.nom; b.dataset.vue = id;
@@ -1455,9 +1508,12 @@ for (const [id, v] of Object.entries(VUES)) {
 }
 const bRot = document.createElement('button'); bRot.textContent = t('⟳ Rotation'); bRot.dataset.t = '⟳ Rotation';
 bRot.onclick = () => { controles.autoRotate = !controles.autoRotate; animCamera = null; };
+const bPortes = document.createElement('button'); bPortes.id = 'b-portes'; bPortes.textContent = t('Portes'); bPortes.dataset.t = 'Portes'; bPortes.setAttribute('aria-pressed', 'false');
+bPortes.onclick = () => ouvrirPortes(!portesOuvertes);
+bRot.id = 'b-rotation';
 const bPlein = document.createElement('button'); bPlein.textContent = t('⤢ Plein écran'); bPlein.dataset.t = '⤢ Plein écran';
 bPlein.onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
-zoneVues.append(bRot, bPlein);
+zoneVues.append(bPortes, bRot, bPlein);
 
 // ─────────────────────────────────────────────────────────────
 // GARAGE : le client voit son 4x4 dans une vraie salle et tourne librement autour.
@@ -1565,12 +1621,12 @@ async function entrerGarage({ demarrage = false } = {}) {
   if (TACTILE) { const premiere = !garage.suite; await preparerMatieres(); if (premiere && demarre) setTimeout(garage.suite, 250); }
   garage.images = garage.duree = garage.fixe = 0; garage.repos = false; garage.actif = true; garage.libre = null; animCamera = null; document.body.classList.add('garage');
   [...zoneAmb.children].forEach(b => b.classList.toggle('actif', b.dataset.id === 'garage'));
-  limitesCamera(false); controles.autoRotate = false; vueActive = 'trois_quarts'; cacherToit(false);
+  limitesCamera(false); controles.autoRotate = false; vueActive = 'trois_quarts'; cacherToit(false); ouvrirPortes(false);
   if (ACCUEIL) poserAccueil();
   else {
     controles.target.set(...CIBLE_EXT); camera.position.set(6.1, 1.5, 5.9); taille();
     animCamera = { de: camera.position.clone(), vers: new THREE.Vector3(...VUES_GARAGE.trois_quarts), cibleDe: controles.target.clone(), cibleVers: new THREE.Vector3(0, 1.12, 0), t: 0, lent: 2.6, interieur: false };
-    [...zoneVues.children].forEach(x => x.classList.toggle('actif', x.dataset.vue === 'trois_quarts'));
+    [...zoneVues.children].filter(x => x.dataset.vue).forEach(x => x.classList.toggle('actif', x.dataset.vue === 'trois_quarts'));
   }
   await attendre(120); rideau.classList.remove('ferme'); garage.enCours = false;
 }
@@ -1586,7 +1642,7 @@ async function quitterGarage() {
   for (const [m, e, sp] of a.mats) { m.envMapIntensity = e; m.specularIntensity = sp; }
   ombreSol.visible = contact.visible = true; garage.salle.visible = false; garage.actif = false; garage.libre = null; animCamera = null;
   document.body.classList.remove('garage');
-  vueActive = 'trois_quarts'; cacherToit(false); limitesCamera(false); camera.position.set(...VUES.trois_quarts.pos); controles.target.set(...CIBLE_EXT); taille();
+  vueActive = 'trois_quarts'; cacherToit(false); ouvrirPortes(false); limitesCamera(false); camera.position.set(...VUES.trois_quarts.pos); controles.target.set(...CIBLE_EXT); taille();
   rideau.classList.remove('ferme'); garage.enCours = false;
 }
 // Le 4x4 seul, en grand, sans le panneau des options
@@ -1601,7 +1657,7 @@ function cadrerAccueil(w, h) {
   camera.setViewOffset(W, H, (W - w) * c.px + (0.5 - c.cx) * W, (H - h) * c.py + (0.5 - c.cy) * H, w, h);
 }
 function poserAccueil() {
-  document.body.classList.add('accueil'); limitesCamera(false); etape = 0; vueActive = 'trois_quarts'; cacherToit(false); construirePanneau(); controles.enableZoom = false; rendu.domElement.style.touchAction = 'pan-y';   // la molette et le doigt font défiler la page
+  document.body.classList.add('accueil'); limitesCamera(false); etape = 0; vueActive = 'trois_quarts'; cacherToit(false); ouvrirPortes(false); construirePanneau(); zoneOptions.scrollTop = 0; controles.enableZoom = false; rendu.domElement.style.touchAction = 'pan-y';   // la molette et le doigt font défiler la page
   camera.position.set(...POSE_ACCUEIL.pos); controles.target.set(...POSE_ACCUEIL.cible); animCamera = null; garage.libre = null; taille();
 }
 if (ACCUEIL) window.immersion = {
@@ -1659,6 +1715,7 @@ function photoDevis() {
   if (!vehicule) return null;
   const pos = camera.position.clone(), cib = controles.target.clone(), { minDistance, maxDistance, maxPolarAngle } = controles;
   Object.assign(controles, { minDistance: 0.05, maxDistance: 12, maxPolarAngle: Math.PI * 0.49 });   // depuis l'habitacle, la photo reste prise de l'extérieur
+  const angles = portes.map(p => p.pivot.rotation.y); for (const p of portes) p.pivot.rotation.y = 0; rendu.shadowMap.needsUpdate = true;
   const sansToit = toitCache; if (sansToit) { toitCache = false; montrerToit(); }
   try {
     garage.libre = null;
@@ -1676,7 +1733,7 @@ function photoDevis() {
     do { url = c.toDataURL('image/jpeg', q); q -= 0.08; } while (url.length > 36000 && q > (garage.actif ? 0.12 : 0.3));   // limite EmailJS gratuit : 50 Ko de paramètres au total
     return url;
   } catch { return null; }
-  finally { if (sansToit) { toitCache = true; montrerToit(); } Object.assign(controles, { minDistance, maxDistance, maxPolarAngle }); camera.position.copy(pos); controles.target.copy(cib); controles.update(); if (garage.actif) garage.libre = pos.clone(); }
+  finally { portes.forEach((p, i) => { p.pivot.rotation.y = angles[i]; }); reveiller(); if (sansToit) { toitCache = true; montrerToit(); } Object.assign(controles, { minDistance, maxDistance, maxPolarAngle }); camera.position.copy(pos); controles.target.copy(cib); controles.update(); if (garage.actif) garage.libre = pos.clone(); }
 }
 // Retour vers le site. Si le site a ouvert le configurateur par-dessus sa propre page
 // (version en ligne), c'est lui qui reprend la main ; sinon on change de page.
@@ -1748,12 +1805,13 @@ addEventListener('resize', () => { garage.fixe = 0; taille(); if (garage.actif) 
 
 
 // Outil de diagnostic, actif seulement avec ?debug dans l'adresse
-if (location.search.includes('debug')) window.__debug = { allerVue, DETAILS, choisirEtape, garage, photoDevis, camera, controles, scene, materiaux, THREE, rendu, AMBIANCES, soleil };
+if (location.search.includes('debug')) window.__debug = { get portes() { return portes; }, ouvrirPortes, allerVue, DETAILS, choisirEtape, garage, photoDevis, camera, controles, scene, materiaux, THREE, rendu, AMBIANCES, soleil };
 const horloge = new THREE.Clock();
 rendu.setAnimationLoop(() => {
   const ecoule = horloge.getDelta(), dt = Math.min(ecoule, 0.05);
   for (const [nom, col] of Object.entries(cibles)) materiaux[nom].color.lerp(col, 1 - Math.pow(0.002, dt));
   if (garage.actif && garage.allumage < DUREE_ALLUMAGE) { garage.allumage += dt; garage.fixe = 0; allumer(garage.allumage); }
+  if (tournerPortes(Math.min(ecoule, 0.16))) reveiller();
   if (animCamera) {
     animCamera.t = Math.min(1, animCamera.t + Math.min(ecoule, 0.16) / (animCamera.lent ?? 1.1));   // temps réel : même durée sur un appareil lent
     const u = animCamera.t, e = u * u * u * (u * (6 * u - 15) + 10);   // départ et arrivée en douceur
